@@ -1,6 +1,4 @@
-# Data (downloaded separately; see README). Split index JSON files in
-# data/splits/ are small and are intentionally kept for reproducibility.
-data/raw/
+data/raw
 
 # Checkpoints and experiment outputs are regenerated, but small result files are kept.
 checkpoints/*.pt
