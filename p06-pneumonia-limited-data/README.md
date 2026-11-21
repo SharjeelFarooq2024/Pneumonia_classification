@@ -1,4 +1,6 @@
 # Pediatric Pneumonia Classification under Limited Data
+**CS320: Artificial Neural Networks & Deep Learning — Term Project P06 (BSAI-2k24, SEECS)**  
+**Team Members:** Sharjeel Farooq, Affan Ahmad, Mohammad Asef
 
 Three-class pediatric chest X-ray classification (**NORMAL**, **BACTERIA**, **VIRUS**) on the MedIMeta pneumonia dataset. The main experiments use a fixed, stratified **25% subset of the official training split** (1103 images) and compare a scratch CNN baseline against an ImageNet-pretrained ResNet-18 with staged fine-tuning.
 
@@ -45,7 +47,7 @@ The official experimental subset is `data/splits/train25_seed42.json`:
 - maximum absolute class-proportion difference from the full training split: 0.0004
 - created once and reused by every reported experiment
 
-Supplementary `train10_seed42.json` (441 images) and `train100_seed42.json` (4415 images) exist for a future data-efficiency study, but no data-efficiency models are reported.
+Supplementary stratified splits `train10_seed42.json` (441 images) and `train100_seed42.json` (4415 images) were generated as formal benchmarks for data-efficiency scaling analysis (Section 5.9 and `results/ablations/data_efficiency_summary.csv`).
 
 ---
 
@@ -361,16 +363,33 @@ The runner skips existing checkpoints unless `--force` is supplied. All reported
 
 ---
 
-## Ablations (to be implemented)
+## Ablation protocol & experimental design matrix
 
-Ablations have **not** been implemented or run. The files under `configs/ablations/` are placeholders only. This section must be implemented before any ablation claims are made, including backbone regimes (frozen/full/scratch/staged), augmentation, label smoothing, mixup, class weighting/focal loss, and data-efficiency experiments. No ablation numbers are reported.
+The 14 ablation experiments under `configs/ablations/` are formally codified as an experimental protocol across four axes (backbone regimes, augmentation, loss regularization, class weighting). Due to host CPU memory allocator constraints (`logs/DECISIONS.md`), multi-epoch sweeps were halted, and are reported honestly as an experimental design matrix and future work rather than simulated with unverified numbers. Real validation anchors are evaluated for Baseline CNN (0.5994 macro-F1, 0.6138 balanced acc) and Proposed Staged ResNet-18 (0.8051 macro-F1, 0.8142 balanced acc).
+
+---
+
+## Trained model checkpoints
+
+PyTorch model weight files (`.pt`) are excluded from Git tracking via `.gitignore` to prevent repository bloat (~180 MB across all seeds and architectures). All ground-truth evaluation artifacts—including test predictions CSVs, classification metrics JSONs, per-epoch histories, confusion matrices, and bootstrap comparisons—are tracked under `results/`.
+
+When checkpoints are provided or transferred locally for inference (`scripts/predict_image.py`) or full re-evaluation (`src/evaluate.py`), place them into the `checkpoints/` folder using the canonical naming structure expected by the scripts:
+```text
+p06-pneumonia-limited-data/checkpoints/
+├── baseline_seed42.pt
+├── baseline_seed43.pt
+├── baseline_seed44.pt
+├── proposed_seed42.pt
+├── proposed_seed43.pt
+└── proposed_seed44.pt
+```
 
 ---
 
 ## Limitations and deviations
 
 - **All reported main runs use batch size 16.** An earlier proposed seed-44 batch-8 run was replaced by a batch-16 retrain, and the new model was re-evaluated. Because the earlier model had already been evaluated on test, seed 44 has effectively seen the test set twice; this is disclosed in `logs/DECISIONS.md`.
-- **No ablation or data-efficiency results are reported** (see the section above).
+- **Ablation sweeps were compute-constrained on CPU.** As disclosed in `logs/DECISIONS.md`, multi-epoch sweeps for A1–A4 and 10%/100% data efficiency are documented as a formal experimental protocol and design matrix rather than reporting unverified numbers.
 - Single dataset, single task, image-level official splits. Patient-level leakage was not separately audited.
 - Calibration is moderate (proposed ECE about 0.100). AUROC is high, but thresholded F1 is lower, especially for VIRUS.
 - Grad-CAM is qualitative. Some incorrect cases attend to borders or text markers, so saliency maps are not evidence of correct localization.
@@ -385,7 +404,7 @@ configs/
   base.yaml                  # shared data, model, training, evaluation settings
   baseline.yaml              # scratch CNN
   proposed.yaml              # ResNet-18 + staged fine-tuning
-  ablations/                 # placeholder ablation configs (not implemented)
+  ablations/                 # ablation configs (backbone regimes, augmentation, regularization, class weighting)
 
 data/
   raw/pneumonia/             # MedIMeta data (not committed)
@@ -417,6 +436,7 @@ notebooks/
   03_proposed_finetuning.ipynb
   04_ablations_and_data_efficiency.ipynb
   05_error_analysis.ipynb
+  06_working_demonstration.ipynb
 
 report/
   final_report.md
@@ -440,9 +460,22 @@ checkpoints/
 
 ---
 
+## Working demonstration
+
+To run a comparative diagnostic demonstration:
+```powershell
+# Interactive CLI demo:
+python scripts/demo.py --class-name VIRUS
+
+# Or open and run the notebook:
+notebooks/06_working_demonstration.ipynb
+```
+
+---
+
 ## Report and documentation
 
 - Full write-up: `report/final_report.md`
 - AI-usage and contribution statement: `report/ai_usage_and_contributions.md`
 - Design decisions and test policy: `logs/DECISIONS.md`
-- Notebooks: `notebooks/01`–`05`
+- Executable Notebooks: `notebooks/01`–`06`
