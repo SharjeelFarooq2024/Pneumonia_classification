@@ -17,7 +17,7 @@
     "status": "Fully Trained & Evaluated (3 Seeds)",
     "baseline_test_macro_f1": "0.5296 (Seed 42)",
     "proposed_test_macro_f1": "0.8273 (Seed 42)",
-    "gain": "+0.2977 (Seed 42; 3-seed mean: +0.2492, bootstrap P=1.0)",
+    "gain": "+0.2977 (Seed 42; 3-seed mean: +0.2492, bootstrap P(proposed > baseline) = 1.0)",
     "config_baseline": "configs/baseline.yaml",
     "config_proposed": "configs/proposed.yaml"
   },

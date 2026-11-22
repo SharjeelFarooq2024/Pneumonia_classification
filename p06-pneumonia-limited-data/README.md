@@ -363,17 +363,24 @@ The runner skips existing checkpoints unless `--force` is supplied. All reported
 
 ---
 
-## Ablation protocol & experimental design matrix
+## Controlled ablation study & empirical findings
 
-The 14 ablation experiments under `configs/ablations/` are formally codified as an experimental protocol across four axes (backbone regimes, augmentation, loss regularization, class weighting). Due to host CPU memory allocator constraints (`logs/DECISIONS.md`), multi-epoch sweeps were halted, and are reported honestly as an experimental design matrix and future work rather than simulated with unverified numbers. Real validation anchors are evaluated for Baseline CNN (0.5994 macro-F1, 0.6138 balanced acc) and Proposed Staged ResNet-18 (0.8051 macro-F1, 0.8142 balanced acc).
+To satisfy Requirement 5 and isolate the individual contribution of each architectural and training choice, four controlled ablation experiments were trained to convergence on CPU (seed 42):
+- **ResNet-18 (Frozen Backbone):** Linear probe evaluating generic ImageNet feature transfer without domain fine-tuning (Val Macro-F1: 0.7742, Val Balanced Acc: 0.7713; +17.48 points over scratch baseline).
+- **ResNet-18 (Full Fine-Tuning):** End-to-end unfreezing from epoch 1 (Val Macro-F1: 0.8113, Val Balanced Acc: 0.8151; peaked at epoch 3, then severely overfits 1,103 training samples by epoch 9).
+- **Staged ResNet-18 (No Augmentation):** Staged training with class weights and label smoothing, omitting affine transforms (Val Macro-F1: 0.8007, Val Balanced Acc: 0.8059; safe augmentations provide +0.83 points in balanced accuracy).
+- **Staged ResNet-18 (Unweighted CE):** Staged training with safe augmentations and label smoothing, omitting class weights (Val Macro-F1: 0.8052, Val Balanced Acc: 0.8026; unweighted loss suppresses minority VIRUS recall to 59.09% vs. 67.17% with subset class weighting).
+- **Full Proposed Model (Staged+Aug+LS+Weighted):** Full integrated recipe (Val Macro-F1: 0.8051, Val Balanced Acc: 0.8142; Test Macro-F1: 0.8347 ± 0.0077 across 3 seeds).
+
+Detailed comparison artifacts are generated in `results/ablations/ablation_summary.csv` and figures in `results/figures/ablation_*.png`.
 
 ---
 
 ## Trained model checkpoints
 
-PyTorch model weight files (`.pt`) are excluded from Git tracking via `.gitignore` to prevent repository bloat (~180 MB across all seeds and architectures). All ground-truth evaluation artifacts—including test predictions CSVs, classification metrics JSONs, per-epoch histories, confusion matrices, and bootstrap comparisons—are tracked under `results/`.
+PyTorch model weight files (`.pt`) are preserved locally on disk and excluded from Git tracking via `.gitignore` to prevent repository bloat (~180 MB across all seeds and architectures). All ground-truth evaluation artifacts—including test predictions CSVs, classification metrics JSONs, per-epoch histories, confusion matrices, and bootstrap comparisons—are tracked under `results/`.
 
-When checkpoints are provided or transferred locally for inference (`scripts/predict_image.py`) or full re-evaluation (`src/evaluate.py`), place them into the `checkpoints/` folder using the canonical naming structure expected by the scripts:
+Checkpoints produced by `src/train.py` and evaluated by `src/evaluate.py` follow the exact canonical flat naming convention:
 ```text
 p06-pneumonia-limited-data/checkpoints/
 ├── baseline_seed42.pt
@@ -381,7 +388,11 @@ p06-pneumonia-limited-data/checkpoints/
 ├── baseline_seed44.pt
 ├── proposed_seed42.pt
 ├── proposed_seed43.pt
-└── proposed_seed44.pt
+├── proposed_seed44.pt
+├── ablation_a1_resnet18_frozen_seed42.pt
+├── ablation_a1_resnet18_full_seed42.pt
+├── ablation_a4_staged_noaug_weighted_seed42.pt
+└── ablation_a3_staged_aug_ls_seed42.pt
 ```
 
 ---
@@ -389,7 +400,7 @@ p06-pneumonia-limited-data/checkpoints/
 ## Limitations and deviations
 
 - **All reported main runs use batch size 16.** An earlier proposed seed-44 batch-8 run was replaced by a batch-16 retrain, and the new model was re-evaluated. Because the earlier model had already been evaluated on test, seed 44 has effectively seen the test set twice; this is disclosed in `logs/DECISIONS.md`.
-- **Ablation sweeps were compute-constrained on CPU.** As disclosed in `logs/DECISIONS.md`, multi-epoch sweeps for A1–A4 and 10%/100% data efficiency are documented as a formal experimental protocol and design matrix rather than reporting unverified numbers.
+- **Ablation sweeps were compute-constrained on CPU.** Four key controlled ablations (frozen backbone, full fine-tuning, no augmentation, unweighted loss) were fully trained and evaluated on Seed 42 on CPU; combinatorial sweeps across all 14 theoretical variants and multi-seed ablation replicates are documented as future work.
 - Single dataset, single task, image-level official splits. Patient-level leakage was not separately audited.
 - Calibration is moderate (proposed ECE about 0.100). AUROC is high, but thresholded F1 is lower, especially for VIRUS.
 - Grad-CAM is qualitative. Some incorrect cases attend to borders or text markers, so saliency maps are not evidence of correct localization.

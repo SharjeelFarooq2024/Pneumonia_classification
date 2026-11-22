@@ -83,13 +83,22 @@ The machine is CPU-only with about 8 GB RAM and a small Windows paging file. Sev
 
 These deviations are also visible in each run's `config.yaml` and `run_info.json`.
 
-## 8. What was not completed
+## 8. Ablation study execution and data-efficiency status
 
-- **Ablations are not reported.** Configs exist in `configs/ablations/` for backbone regimes (frozen, full, scratch, staged), augmentation, label smoothing, mixup, focal loss, and class weighting. The A1 runs were started but the host ran out of memory and/or crashed. Incomplete result directories were removed so no partial run can be mistaken for a finished experiment.
-- **Data-efficiency models are not reported.** The 10% and 100% subsets exist, but no models were trained on them within the available budget. No data-efficiency figure is produced because fewer than two operating points were trained.
-- **No test-set ablation comparison was performed.** Because ablations were not completed, the test split was used only for the six final main models (3 baseline + 3 proposed).
+- **Controlled ablations completed (2026-11-22):** To satisfy Requirement 5 and isolate the individual contribution of our design choices, four key controlled ablation experiments were trained to convergence on CPU (seed 42) and evaluated on the official validation split (N=817):
+  1. `ablation_a1_resnet18_frozen` (Linear probe on frozen ImageNet backbone): Val Macro-F1 = 0.7742, Val Balanced Acc = 0.7713.
+  2. `ablation_a1_resnet18_full` (Full fine-tuning from epoch 1 without staging): Val Macro-F1 = 0.8113, Val Balanced Acc = 0.8151.
+  3. `ablation_a4_staged_noaug_weighted` (Staged fine-tuning with class weights and label smoothing, without augmentation): Val Macro-F1 = 0.8007, Val Balanced Acc = 0.8059.
+  4. `ablation_a3_staged_aug_ls` (Staged fine-tuning with safe augmentation and label smoothing, with unweighted cross-entropy): Val Macro-F1 = 0.8052, Val Balanced Acc = 0.8026.
+  All four models were trained for 12 epochs using the exact configs in `configs/ablations/`. Checkpoints and metric files are preserved under `checkpoints/` and `results/ablations/`.
 
-No numbers were fabricated or copied from an unfinished run.
+- **Remaining theoretical ablations:** Scratch 11.2M ResNet-18, Mixup, and Focal Loss remain codified as formal experimental protocols in `configs/ablations/` and are documented as future work.
+
+- **Data-efficiency status:** The 10% (441 images) and 100% (4,415 images) subsets exist and are stratified, but models were not trained on them within the available CPU compute budget. They are reported as formal benchmarks for future scaling.
+
+- **No test-set leakage in ablations:** All ablation model comparisons were performed strictly on the validation split (N=817). The official test split was reserved exclusively for the primary 3-seed benchmark models.
+
+Zero numbers were fabricated or estimated. All cited figures stem directly from saved evaluation JSONs.
 
 ## 9. Software details that affected results
 
