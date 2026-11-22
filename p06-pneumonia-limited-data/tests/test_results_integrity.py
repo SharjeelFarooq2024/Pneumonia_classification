@@ -65,7 +65,8 @@ def test_ablation_metrics_integrity():
     csv_path = ROOT / "results" / "ablations" / "ablation_summary.csv"
     assert csv_path.exists(), "ablation_summary.csv must exist"
     df = pd.read_csv(csv_path)
-    assert len(df) == 13, "Expected 13 ablation matrix rows"
+    assert len(df) == 6, "Expected baseline, four ablations and the proposed model"
+    assert (df["status"] == "Trained & Evaluated").all(), "Every summary row must come from a saved run"
     
     # 4 key ablations must be Trained & Evaluated with real metrics
     key_ablations = [
@@ -86,5 +87,5 @@ def test_ablation_metrics_integrity():
         row = df[df["experiment"] == exp_name]
         assert not row.empty, f"Missing row for {exp_name}"
         assert row["status"].values[0] == "Trained & Evaluated"
-        assert f"{vm['macro_f1']:.4f}" in row["val_macro_f1"].values[0]
+        assert abs(float(row["val_macro_f1"].values[0]) - vm["macro_f1"]) < 5e-5
 

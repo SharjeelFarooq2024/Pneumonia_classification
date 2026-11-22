@@ -24,7 +24,7 @@ Official split sizes and class counts were verified against the dataset metadata
 - The subset is stored in `data/splits/train25_seed42.json` and contains 1103 images: NORMAL 290, BACTERIA 526, VIRUS 287.
 - Its maximum absolute class-proportion difference from the full training split is 0.0004.
 - The subset was created once and is reused by every baseline, proposed, and optional experiment. It is never regenerated for a new run.
-- Supplementary 10% and 100% subsets were created only for a planned data-efficiency study. They do not affect the main results.
+- Supplementary 10% and 100% subsets were created for a planned data-efficiency study that was not run; they were later removed.
 
 Rationale: a fixed, documented subset makes the limited-data claim reproducible and prevents silent changes in the training distribution between runs.
 
@@ -83,7 +83,7 @@ The machine is CPU-only with about 8 GB RAM and a small Windows paging file. Sev
 
 These deviations are also visible in each run's `config.yaml` and `run_info.json`.
 
-## 8. Ablation study execution and data-efficiency status
+## 8. Ablation study execution
 
 - **Controlled ablations completed (2026-11-22):** To satisfy Requirement 5 and isolate the individual contribution of our design choices, four key controlled ablation experiments were trained to convergence on CPU (seed 42) and evaluated on the official validation split (N=817):
   1. `ablation_a1_resnet18_frozen` (Linear probe on frozen ImageNet backbone): Val Macro-F1 = 0.7742, Val Balanced Acc = 0.7713.
@@ -94,9 +94,7 @@ These deviations are also visible in each run's `config.yaml` and `run_info.json
 
 - **Interpretation (added after review):** `a4_staged_noaug_weighted` also sets `label_smoothing: 0.0` and `dropout: 0.0`, and `a3_staged_aug_ls` also sets `dropout: 0.0`, so neither isolates a single component. All runs are single-seed; the proposed model's validation macro-F1 ranges 0.7951–0.8051 over seeds 42–44, so differences below ~0.01 are treated as noise. Conclusions: pretraining is the dominant factor; full fine-tuning (best checkpoint at epoch 3) matched staged fine-tuning; augmentation + label smoothing had no measurable effect; class weighting raised VIRUS recall (0.59 → 0.67) at the cost of BACTERIA recall, with unchanged macro-F1.
 
-- **Remaining theoretical ablations:** Scratch 11.2M ResNet-18, Mixup, and Focal Loss remain codified as formal experimental protocols in `configs/ablations/` and are documented as future work.
-
-- **Data-efficiency status:** The 10% (441 images) and 100% (4,415 images) subsets exist and are stratified, but models were not trained on them within the available CPU compute budget. They are reported as formal benchmarks for future scaling.
+- **Cleanup (2026-11-22):** configs for runs that were never trained (ResNet-18 from scratch, mixup, focal loss, the 10%/100% data-efficiency runs) and the 10%/100% subset files were removed from the repository, together with the placeholder data-efficiency table and figure. `a1_resnet18_staged.yaml` and `a2_staged_aug.yaml` stay because the trained ablation configs inherit from them.
 
 - **No test-set leakage in ablations:** All ablation model comparisons were performed strictly on the validation split (N=817). The official test split was reserved exclusively for the primary 3-seed benchmark models.
 

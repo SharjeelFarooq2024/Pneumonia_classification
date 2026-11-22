@@ -6,7 +6,7 @@ Runs the 4 primary ablations:
 3. Staged ResNet-18 (No Augmentation)
 4. Staged ResNet-18 (Unweighted Cross-Entropy)
 
-Updates results/ablations/ablation_summary.csv and .json with verified real numbers.
+Afterwards the summary tables are rebuilt by scripts/generate_ablation_study.py.
 """
 from __future__ import annotations
 
@@ -85,33 +85,15 @@ def run_experiment(item: dict, seed: int = 42) -> dict:
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
-    return {
-        "val_macro_f1": f"{val_macro_f1:.4f} (Real)",
-        "val_balanced_acc": f"{val_balanced_acc:.4f} (Real)",
-        "status": "Trained & Evaluated",
-        "wall_clock_seconds": elapsed,
-    }
+    return {"val_macro_f1": val_macro_f1, "val_balanced_acc": val_balanced_acc,
+            "wall_clock_seconds": elapsed}
 
 
 def update_summary_tables(completed_results: dict):
-    csv_path = ROOT / "results" / "ablations" / "ablation_summary.csv"
-    json_path = ROOT / "results" / "ablations" / "ablation_summary.json"
-
-    df = pd.read_csv(csv_path)
-
-    for item_key, metrics in completed_results.items():
-        mask = df["experiment"] == item_key
-        if mask.any():
-            df.loc[mask, "val_macro_f1"] = metrics["val_macro_f1"]
-            df.loc[mask, "val_balanced_acc"] = metrics["val_balanced_acc"]
-            df.loc[mask, "status"] = "Trained & Evaluated"
-            print(f"Updated summary row for: {item_key}")
-
-    df.to_csv(csv_path, index=False)
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(df.to_dict(orient="records"), f, indent=2)
-
-    print(f"\nSaved updated ablation summary to {csv_path}")
+    """Rebuild the summary CSV/JSON and figure from the saved val_metrics.json files."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from generate_ablation_study import main as rebuild_summary
+    rebuild_summary()
 
 
 def main():

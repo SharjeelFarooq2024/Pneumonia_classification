@@ -47,8 +47,6 @@ The official experimental subset is `data/splits/train25_seed42.json`:
 - maximum absolute class-proportion difference from the full training split: 0.0004
 - created once and reused by every reported experiment
 
-Supplementary stratified splits `train10_seed42.json` (441 images) and `train100_seed42.json` (4415 images) were generated as formal benchmarks for data-efficiency scaling analysis (Section 5.9 and `results/ablations/data_efficiency_summary.csv`).
-
 ---
 
 ## Architecture
@@ -377,15 +375,17 @@ Four ablations were trained with seed 42 and compared on the validation split on
 
 The proposed model varies by 0.010 macro-F1 across seeds 42–44, so smaller differences are noise. Reading: pretraining gives most of the gain; full fine-tuning is as good as staged; augmentation + label smoothing show no measurable effect; class weighting trades BACTERIA recall for VIRUS recall. Two runs change more than one component, so they do not isolate a single choice.
 
-Detailed comparison artifacts are generated in `results/ablations/ablation_summary.csv` and figures in `results/figures/ablation_*.png`.
+The table and `results/figures/ablation_component_contributions.png` are rebuilt from the saved metric files by `python scripts/generate_ablation_study.py`. The runs themselves can be repeated with `python scripts/run_experiments.py ablations --seeds 42`.
 
 ---
 
 ## Trained model checkpoints
 
-PyTorch model weight files (`.pt`) are preserved locally on disk and excluded from Git tracking via `.gitignore` to prevent repository bloat (~180 MB across all seeds and architectures). All ground-truth evaluation artifacts—including test predictions CSVs, classification metrics JSONs, per-epoch histories, confusion matrices, and bootstrap comparisons—are tracked under `results/`.
+The trained weights are too large for git (about 180 MB in total), so they are shared on Google Drive:
 
-Checkpoints produced by `src/train.py` and evaluated by `src/evaluate.py` follow the exact canonical flat naming convention:
+**[Download the checkpoints](https://drive.google.com/drive/folders/1xDM0Bq1OovDwM0-DR35BRcGbasEtsVca?usp=sharing)**
+
+Put the `.pt` files in `checkpoints/` with the names below; `src/evaluate.py` and `scripts/predict_image.py` expect exactly these names. The demo and notebook 06 do not need them, because they read the saved predictions in `results/`.
 ```text
 p06-pneumonia-limited-data/checkpoints/
 ├── baseline_seed42.pt
@@ -405,7 +405,7 @@ p06-pneumonia-limited-data/checkpoints/
 ## Limitations and deviations
 
 - **All reported main runs use batch size 16.** An earlier proposed seed-44 batch-8 run was replaced by a batch-16 retrain, and the new model was re-evaluated. Because the earlier model had already been evaluated on test, seed 44 has effectively seen the test set twice; this is disclosed in `logs/DECISIONS.md`.
-- **Ablation sweeps were compute-constrained on CPU.** Four key controlled ablations (frozen backbone, full fine-tuning, no augmentation, unweighted loss) were fully trained and evaluated on Seed 42 on CPU; combinatorial sweeps across all 14 theoretical variants and multi-seed ablation replicates are documented as future work.
+- **Ablations are single-seed.** The four ablations ran once (seed 42), and two of them change more than one component, so differences below the proposed model's own seed spread (about 0.01 macro-F1) are not attributed to any component.
 - Single dataset, single task, image-level official splits. Patient-level leakage was not separately audited.
 - Calibration is moderate (proposed ECE about 0.100). AUROC is high, but thresholded F1 is lower, especially for VIRUS.
 - Grad-CAM is qualitative. Some incorrect cases attend to borders or text markers, so saliency maps are not evidence of correct localization.
@@ -426,8 +426,6 @@ data/
   raw/pneumonia/             # MedIMeta data (not committed)
   splits/
     train25_seed42.json      # official fixed subset for all main experiments
-    train10_seed42.json      # supplementary
-    train100_seed42.json     # supplementary
     split_indices.json       # split manifest
 
 src/
@@ -450,7 +448,7 @@ notebooks/
   01_data_exploration.ipynb
   02_baseline_training.ipynb
   03_proposed_finetuning.ipynb
-  04_ablations_and_data_efficiency.ipynb
+  04_ablations.ipynb
   05_error_analysis.ipynb
   06_working_demonstration.ipynb
 

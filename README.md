@@ -28,15 +28,13 @@ Or open the executed demonstration notebook:
   - `01_data_exploration.ipynb`
   - `02_baseline_training.ipynb`
   - `03_proposed_finetuning.ipynb`
-  - `04_ablations_and_data_efficiency.ipynb`
+  - `04_ablations.ipynb`
   - `05_error_analysis.ipynb`
   - `06_working_demonstration.ipynb`
 
 ---
 
 ### Trained Model Checkpoints
-PyTorch model weights files (`.pt`) are excluded from Git tracking via `.gitignore` to keep the repository lightweight (avoiding ~180 MB of binary weights and exceeding Git size thresholds). All primary evaluation metrics, test predictions CSVs, confusion matrices, and bootstrap comparisons are fully preserved in `p06-pneumonia-limited-data/results/`.
-
-When deploying checkpoints locally for live inference or re-evaluation, the files are placed directly in `p06-pneumonia-limited-data/checkpoints/` using the standard flat convention expected by the codebase:
+The trained weights (about 180 MB) are kept out of git and shared here: **[Google Drive checkpoints folder](https://drive.google.com/drive/folders/1xDM0Bq1OovDwM0-DR35BRcGbasEtsVca?usp=sharing)**. Download them into `p06-pneumonia-limited-data/checkpoints/` with these names:
 - `p06-pneumonia-limited-data/checkpoints/baseline_seed42.pt` (and seeds 43, 44)
 - `p06-pneumonia-limited-data/checkpoints/proposed_seed42.pt` (and seeds 43, 44)
