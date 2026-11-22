@@ -33,7 +33,7 @@
     "val_macro_f1": "0.8113 (Real)",
     "val_balanced_acc": "0.8151 (Real)",
     "status": "Trained & Evaluated",
-    "hypothesis": "End-to-end unfreezing from epoch 1 causes catastrophic forgetting in early layers and early overfitting."
+    "hypothesis": "All layers trained from epoch 1 (lr 1e-4); also no aug, LS, class weights or dropout. Overfits after epoch 3, but the kept best-val checkpoint scores at least as well as the staged recipe."
   },
   {
     "experiment": "ResNet-18 (Staged Fine-Tuning)",
@@ -51,7 +51,7 @@
     "val_macro_f1": "0.8007 (Real)",
     "val_balanced_acc": "0.8059 (Real)",
     "status": "Trained & Evaluated",
-    "hypothesis": "Isolates the regularization benefit of affine transforms on small pediatric datasets."
+    "hypothesis": "Staged recipe without augmentation; label smoothing and dropout were also removed, so the effect of augmentation alone is not isolated."
   },
   {
     "experiment": "Staged ResNet-18 (With Safe Aug)",
@@ -96,7 +96,7 @@
     "val_macro_f1": "0.8052 (Real)",
     "val_balanced_acc": "0.8026 (Real)",
     "status": "Trained & Evaluated",
-    "hypothesis": "Unweighted loss causes predictions to bias toward majority BACTERIA class, depressing VIRUS recall."
+    "hypothesis": "Staged recipe with unweighted CE (dropout also 0). Macro-F1 unchanged; VIRUS recall 0.59 vs 0.67, BACTERIA recall rises: weighting shifts errors rather than improving F1."
   },
   {
     "experiment": "Staged ResNet-18 (Focal Loss gamma=2)",

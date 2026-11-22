@@ -365,12 +365,17 @@ The runner skips existing checkpoints unless `--force` is supplied. All reported
 
 ## Controlled ablation study & empirical findings
 
-To satisfy Requirement 5 and isolate the individual contribution of each architectural and training choice, four controlled ablation experiments were trained to convergence on CPU (seed 42):
-- **ResNet-18 (Frozen Backbone):** Linear probe evaluating generic ImageNet feature transfer without domain fine-tuning (Val Macro-F1: 0.7742, Val Balanced Acc: 0.7713; +17.48 points over scratch baseline).
-- **ResNet-18 (Full Fine-Tuning):** End-to-end unfreezing from epoch 1 (Val Macro-F1: 0.8113, Val Balanced Acc: 0.8151; peaked at epoch 3, then severely overfits 1,103 training samples by epoch 9).
-- **Staged ResNet-18 (No Augmentation):** Staged training with class weights and label smoothing, omitting affine transforms (Val Macro-F1: 0.8007, Val Balanced Acc: 0.8059; safe augmentations provide +0.83 points in balanced accuracy).
-- **Staged ResNet-18 (Unweighted CE):** Staged training with safe augmentations and label smoothing, omitting class weights (Val Macro-F1: 0.8052, Val Balanced Acc: 0.8026; unweighted loss suppresses minority VIRUS recall to 59.09% vs. 67.17% with subset class weighting).
-- **Full Proposed Model (Staged+Aug+LS+Weighted):** Full integrated recipe (Val Macro-F1: 0.8051, Val Balanced Acc: 0.8142; Test Macro-F1: 0.8347 ± 0.0077 across 3 seeds).
+Four ablations were trained with seed 42 and compared on the validation split only (no test evaluation):
+
+| Run | Changed vs. proposed | Val macro-F1 | Val bal. acc. | VIRUS recall |
+|---|---|---:|---:|---:|
+| Frozen backbone (linear probe) | only `fc` trained; no aug/LS/weights/dropout | 0.7742 | 0.7713 | 0.515 |
+| Full fine-tuning | all layers from epoch 1; no aug/LS/weights/dropout | 0.8113 | 0.8151 | 0.647 |
+| Staged, no augmentation | no aug, no LS, dropout 0 | 0.8007 | 0.8059 | 0.621 |
+| Staged, unweighted CE | plain CE, dropout 0 | 0.8052 | 0.8026 | 0.591 |
+| Proposed (seed 42) | — | 0.8051 | 0.8142 | 0.672 |
+
+The proposed model varies by 0.010 macro-F1 across seeds 42–44, so smaller differences are noise. Reading: pretraining gives most of the gain; full fine-tuning is as good as staged; augmentation + label smoothing show no measurable effect; class weighting trades BACTERIA recall for VIRUS recall. Two runs change more than one component, so they do not isolate a single choice.
 
 Detailed comparison artifacts are generated in `results/ablations/ablation_summary.csv` and figures in `results/figures/ablation_*.png`.
 

@@ -92,6 +92,8 @@ These deviations are also visible in each run's `config.yaml` and `run_info.json
   4. `ablation_a3_staged_aug_ls` (Staged fine-tuning with safe augmentation and label smoothing, with unweighted cross-entropy): Val Macro-F1 = 0.8052, Val Balanced Acc = 0.8026.
   All four models were trained for 12 epochs using the exact configs in `configs/ablations/`. Checkpoints and metric files are preserved under `checkpoints/` and `results/ablations/`.
 
+- **Interpretation (added after review):** `a4_staged_noaug_weighted` also sets `label_smoothing: 0.0` and `dropout: 0.0`, and `a3_staged_aug_ls` also sets `dropout: 0.0`, so neither isolates a single component. All runs are single-seed; the proposed model's validation macro-F1 ranges 0.7951–0.8051 over seeds 42–44, so differences below ~0.01 are treated as noise. Conclusions: pretraining is the dominant factor; full fine-tuning (best checkpoint at epoch 3) matched staged fine-tuning; augmentation + label smoothing had no measurable effect; class weighting raised VIRUS recall (0.59 → 0.67) at the cost of BACTERIA recall, with unchanged macro-F1.
+
 - **Remaining theoretical ablations:** Scratch 11.2M ResNet-18, Mixup, and Focal Loss remain codified as formal experimental protocols in `configs/ablations/` and are documented as future work.
 
 - **Data-efficiency status:** The 10% (441 images) and 100% (4,415 images) subsets exist and are stratified, but models were not trained on them within the available CPU compute budget. They are reported as formal benchmarks for future scaling.

@@ -56,8 +56,8 @@ def generate_ablation_artifacts():
             "experiment": "Baseline CNN (Scratch)",
             "category": "A1: Backbone Regime",
             "config_file": "configs/baseline.yaml",
-            "val_macro_f1": f"{f1_base:.4f} (Real)" if f1_base is not None else "0.5994 (Real)",
-            "val_balanced_acc": f"{bacc_base:.4f} (Real)" if bacc_base is not None else "0.6138 (Real)",
+            "val_macro_f1": f"{f1_base:.4f} (Real)" if f1_base is not None else "— (missing: run not found)",
+            "val_balanced_acc": f"{bacc_base:.4f} (Real)" if bacc_base is not None else "— (missing: run not found)",
             "status": "Trained & Evaluated",
             "hypothesis": "Scratch 3-block CNN (93K params) serves as official reference baseline; suffers majority class collapse."
         },
@@ -74,8 +74,8 @@ def generate_ablation_artifacts():
             "experiment": "ResNet-18 (Frozen Backbone)",
             "category": "A1: Backbone Regime",
             "config_file": "configs/ablations/a1_resnet18_frozen.yaml",
-            "val_macro_f1": f"{f1_frozen:.4f} (Real)" if f1_frozen is not None else "0.7742 (Real)",
-            "val_balanced_acc": f"{bacc_frozen:.4f} (Real)" if bacc_frozen is not None else "0.7713 (Real)",
+            "val_macro_f1": f"{f1_frozen:.4f} (Real)" if f1_frozen is not None else "— (missing: run not found)",
+            "val_balanced_acc": f"{bacc_frozen:.4f} (Real)" if bacc_frozen is not None else "— (missing: run not found)",
             "status": "Trained & Evaluated",
             "hypothesis": "Linear probe tests generalizability of frozen ImageNet features without domain fine-tuning."
         },
@@ -83,10 +83,10 @@ def generate_ablation_artifacts():
             "experiment": "ResNet-18 (Full Fine-Tuning)",
             "category": "A1: Backbone Regime",
             "config_file": "configs/ablations/a1_resnet18_full.yaml",
-            "val_macro_f1": f"{f1_full:.4f} (Real)" if f1_full is not None else "0.8113 (Real)",
-            "val_balanced_acc": f"{bacc_full:.4f} (Real)" if bacc_full is not None else "0.8151 (Real)",
+            "val_macro_f1": f"{f1_full:.4f} (Real)" if f1_full is not None else "— (missing: run not found)",
+            "val_balanced_acc": f"{bacc_full:.4f} (Real)" if bacc_full is not None else "— (missing: run not found)",
             "status": "Trained & Evaluated",
-            "hypothesis": "End-to-end unfreezing from epoch 1 causes catastrophic forgetting in early layers and early overfitting."
+            "hypothesis": "All layers trained from epoch 1 (lr 1e-4); also no aug, LS, class weights or dropout. Overfits after epoch 3, but the kept best-val checkpoint scores at least as well as the staged recipe."
         },
         {
             "experiment": "ResNet-18 (Staged Fine-Tuning)",
@@ -101,10 +101,10 @@ def generate_ablation_artifacts():
             "experiment": "Staged ResNet-18 (No Augmentation)",
             "category": "A2: Augmentation",
             "config_file": "configs/ablations/a4_staged_noaug_weighted.yaml",
-            "val_macro_f1": f"{f1_noaug:.4f} (Real)" if f1_noaug is not None else "0.8007 (Real)",
-            "val_balanced_acc": f"{bacc_noaug:.4f} (Real)" if bacc_noaug is not None else "0.8059 (Real)",
+            "val_macro_f1": f"{f1_noaug:.4f} (Real)" if f1_noaug is not None else "— (missing: run not found)",
+            "val_balanced_acc": f"{bacc_noaug:.4f} (Real)" if bacc_noaug is not None else "— (missing: run not found)",
             "status": "Trained & Evaluated",
-            "hypothesis": "Isolates the regularization benefit of affine transforms on small pediatric datasets."
+            "hypothesis": "Staged recipe without augmentation; label smoothing and dropout were also removed, so the effect of augmentation alone is not isolated."
         },
         {
             "experiment": "Staged ResNet-18 (With Safe Aug)",
@@ -146,10 +146,10 @@ def generate_ablation_artifacts():
             "experiment": "Staged ResNet-18 (Unweighted CE)",
             "category": "A4: Imbalance Handling",
             "config_file": "configs/ablations/a3_staged_aug_ls.yaml",
-            "val_macro_f1": f"{f1_unweighted:.4f} (Real)" if f1_unweighted is not None else "0.8052 (Real)",
-            "val_balanced_acc": f"{bacc_unweighted:.4f} (Real)" if bacc_unweighted is not None else "0.8026 (Real)",
+            "val_macro_f1": f"{f1_unweighted:.4f} (Real)" if f1_unweighted is not None else "— (missing: run not found)",
+            "val_balanced_acc": f"{bacc_unweighted:.4f} (Real)" if bacc_unweighted is not None else "— (missing: run not found)",
             "status": "Trained & Evaluated",
-            "hypothesis": "Unweighted loss causes predictions to bias toward majority BACTERIA class, depressing VIRUS recall."
+            "hypothesis": "Staged recipe with unweighted CE (dropout also 0). Macro-F1 unchanged; VIRUS recall 0.59 vs 0.67, BACTERIA recall rises: weighting shifts errors rather than improving F1."
         },
         {
             "experiment": "Staged ResNet-18 (Focal Loss gamma=2)",
@@ -164,8 +164,8 @@ def generate_ablation_artifacts():
             "experiment": "Full Proposed Model (Staged+Aug+LS+Weighted)",
             "category": "Final Integrated Model",
             "config_file": "configs/proposed.yaml",
-            "val_macro_f1": f"{f1_prop:.4f} (Real)" if f1_prop is not None else "0.8051 (Real)",
-            "val_balanced_acc": f"{bacc_prop:.4f} (Real)" if bacc_prop is not None else "0.8142 (Real)",
+            "val_macro_f1": f"{f1_prop:.4f} (Real)" if f1_prop is not None else "— (missing: run not found)",
+            "val_balanced_acc": f"{bacc_prop:.4f} (Real)" if bacc_prop is not None else "— (missing: run not found)",
             "status": "Trained & Evaluated",
             "hypothesis": "Full integrated recipe: staged fine-tuning, safe augmentations, label smoothing, and subset class weighting."
         }
