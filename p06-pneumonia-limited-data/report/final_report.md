@@ -1,349 +1,249 @@
-# CS320: Artificial Neural Networks & Deep Learning — Term Project Report
-## Project P06: Pneumonia Classification with Limited Labeled Data (25% Budget)
+# Pediatric Pneumonia Classification with Limited Labeled Data
 
-**Institution:** National University of Sciences and Technology (NUST), SEECS, Department of Computing  
-**Class:** BSAI-2k24, Fall 2026 | **Course:** CS320  
-**Group:** P06 (Group Size: 3 Members: Sharjeel Farooq, Affan Ahmad, and Mohammad Asef)  
-**Task:** 3-class mutually exclusive classification of pediatric chest X-rays (NORMAL, BACTERIA, VIRUS)  
-**Training budget:** Exactly 25% of the official training split (1,103 images)  
-**Models:** Scratch CNN baseline (93,635 params) vs. ImageNet-pretrained ResNet-18 (11.18M params) with staged fine-tuning  
-**Evaluation:** Official validation split for checkpoint selection; official test split evaluated once per final model  
-
-> **Educational use only:** This project is a machine-learning exercise and is not intended for clinical diagnosis, treatment, or deployment.
+**CS320 Artificial Neural Networks and Deep Learning, Term Project P06**  
+NUST SEECS, BSAI-2k24, Fall 2026  
+Group: Sharjeel Farooq, Affan Ahmad, Mohammad Asef
 
 ## Abstract
 
-This project studies whether transfer learning and a carefully staged fine-tuning recipe can compensate for limited labeled data in pediatric chest X-ray classification. Using the MedIMeta pneumonia dataset, both models are trained on the same fixed, stratified 25% subset of the official training split (1103 images). The baseline is a 93,635-parameter scratch CNN trained with plain cross-entropy, no augmentation, no class weighting, and no label smoothing. The proposed model is an ImageNet-pretrained ResNet-18 trained in three stages (head, layer4, full network) with mild X-ray-safe augmentation, weighted cross-entropy, label smoothing, and discriminative layer learning rates. Over three seeds, the baseline reaches a test macro-F1 of 0.5855 ± 0.0964; the proposed model reaches 0.8347 ± 0.0077. A paired bootstrap over test images finds a positive proposed-minus-baseline macro-F1 difference for every seed (mean +0.249). The largest baseline failure is viral-to-bacterial confusion, which the proposed model substantially reduces. The results support the practical value of transfer learning under this limited-data budget, while the single-dataset design, moderate calibration, and compute-constrained ablation sweeps (documented as an experimental design matrix) define the boundaries of the present findings.
+Labelled chest X-rays are expensive to produce, so we asked how far a model can get with only a quarter of the training labels. We trained two models on the same fixed 25% subset (1,103 images) of the MedIMeta pediatric pneumonia dataset, which has three classes: normal, bacterial pneumonia and viral pneumonia. The baseline is a small CNN trained from scratch. The proposed model is an ImageNet-pretrained ResNet-18 fine-tuned in three stages with class weighting, label smoothing and mild augmentation. Over three seeds, test macro-F1 rose from 0.586 ± 0.096 for the baseline to 0.835 ± 0.008 for the proposed model, and a paired bootstrap favoured the proposed model in every resample for every seed. Most of the gain is on viral pneumonia, where recall went from 30% to 80%. Four ablations on the validation set show that pretraining is responsible for most of the improvement. Staged fine-tuning, augmentation and label smoothing had no measurable effect at our scale, and class weighting mainly moved errors from the viral class to the bacterial one.
 
 ## 1. Introduction
 
-Pediatric pneumonia is a common and clinically important diagnosis. Chest radiography is widely used, but distinguishing bacterial from viral pneumonia is difficult, and inter-reader agreement can be limited. Deep learning models trained on large labeled datasets have achieved strong performance on pneumonia detection, but in many realistic settings only a small fraction of the data is labeled. This project asks a narrow, reproducible question:
+Pneumonia is one of the most common reasons children are admitted to hospital, and a chest X-ray is usually part of the work-up. Separating bacterial from viral pneumonia on the image is hard even for radiologists, yet the distinction matters because only bacterial pneumonia is treated with antibiotics.
 
-> Given only 25% of the available training split, how much does an ImageNet-pretrained ResNet-18 with staged fine-tuning improve over a scratch CNN designed for the same budget?
+Deep networks have done well on chest X-ray tasks when trained on tens of thousands of labelled images [1, 2]. Most hospitals cannot label at that scale. Project P06 simulates this situation by allowing only 25% of the official training split to be used, and it asks for a comparison against a fixed scratch-CNN baseline. Our research question was:
 
-The comparison is deliberately controlled. Both models use the same fixed subset, the same official validation split for model selection, and the same one-time test evaluation protocol. The baseline is intentionally simple. The proposed model adds transfer learning and a small set of components that are standard in medical image classification: mild augmentation, class weighting for imbalance, label smoothing, and staged unfreezing.
+> With only 25% of the training labels, how much does an ImageNet-pretrained ResNet-18 improve over a scratch CNN built for the same budget, and which parts of the training recipe are responsible for the difference?
 
-## 2. Related work
+We kept the comparison controlled. Both models train on the same subset file, choose their checkpoint on the same validation split, and are evaluated on the test split once. We report three seeds per model, look closely at where the errors fall, and run ablations to check which components actually help.
 
-Deep convolutional networks are the standard architecture for chest X-ray classification. CheXNet popularized chest X-ray pneumonia detection with a 121-layer DenseNet [1], and the Kermany pediatric pneumonia dataset provided an influential image-based benchmark [2]. Residual networks [3] remain a strong, computationally efficient backbone, especially when pretrained on ImageNet [4]. Transfer learning is particularly useful when labeled medical data are scarce, because low- and mid-level features learned from natural images transfer reasonably well to grayscale radiographs after normalization and channel replication.
+## 2. Background
 
-Grad-CAM [5] is used here only as a qualitative sanity check, not as a validated localization method. Calibration is reported because a classifier can rank images well while producing overconfident probabilities [6]. The MedIMeta benchmark [7] supplies the standardized task labels and official splits used in this project.
+CheXNet [1] showed that a 121-layer DenseNet could detect pneumonia on adult chest X-rays at roughly radiologist level, and Kermany et al. [2] released the pediatric dataset from which our benchmark is derived. Residual networks [3] pretrained on ImageNet [4] are a common starting point when medical labels are scarce, because their early filters (edges, textures, blobs) transfer reasonably well to grayscale radiographs. We use ResNet-18 rather than a larger network because all our training ran on a CPU. Grad-CAM [5] is used only as a sanity check on what the model looks at, and we report calibration because a classifier can rank cases well while still being overconfident [6].
 
 ## 3. Data
 
-### 3.1 Dataset and splits
+We use the `pneumonia` task (label `disease class`) from the MedIMeta benchmark [7] with its official train, validation and test splits, unchanged. Table 1 gives the class counts. BACTERIA is the largest class in every split, which is why we report macro-averaged metrics and not only accuracy.
 
-The MedIMeta `pneumonia` task (`disease class`) contains three classes: NORMAL, BACTERIA, and VIRUS. The official split files are used unchanged. The dataset is stored under `data/raw/pneumonia` and is accessed through the MedIMeta Python package.
+Table 1. Class counts per split. The bold row is the subset all models were trained on.
 
 | Split | NORMAL | BACTERIA | VIRUS | Total |
 |---|---:|---:|---:|---:|
-| Train | 1161 | 2107 | 1147 | 4415 |
+| Train (full) | 1,161 | 2,107 | 1,147 | 4,415 |
+| **Train, 25% subset** | **290** | **526** | **287** | **1,103** |
 | Validation | 188 | 431 | 198 | 817 |
 | Test | 234 | 242 | 148 | 624 |
 
-The test split is imbalanced: VIRUS has 148 images, compared with 234 NORMAL and 242 BACTERIA. Macro-averaged metrics are therefore reported alongside accuracy.
+The 25% subset was drawn once by stratified sampling with seed 42 and saved as `data/splits/train25_seed42.json`. Its class proportions are within 0.0004 of the full training split. Every run in this report, including the ablations, reads this same file, and it was never regenerated.
 
-### 3.2 Fixed limited-data subset
+The images are grayscale TIFFs. We resize them to 224 × 224 pixels and copy the single channel three times so that the ImageNet weights can be used. The baseline is normalised with mean and standard deviation 0.5, the pretrained model with the ImageNet statistics. For the proposed model we added mild augmentation: rotation up to 10°, translation up to 5%, scaling between 0.95 and 1.05, and small brightness and contrast changes. We deliberately left out horizontal flips, since a flipped chest X-ray puts the heart on the wrong side and is not a realistic image.
 
-The main experiments use a stratified 25% sample of the training split, drawn once with seed 42. The subset is stored in `data/splits/train25_seed42.json` and contains 1103 images: NORMAL 290, BACTERIA 526, VIRUS 287. Its maximum absolute class-proportion difference from the full training split is 0.0004. The same file is used by every baseline and proposed run, and it is never regenerated. Supplementary 10% and 100% subsets were created for a planned data-efficiency study but are not used in the reported results.
+## 4. Method
 
-### 3.3 Preprocessing
+### 4.1 Baseline
 
-Images are grayscale TIFFs. They are resized to 224×224, replicated to three channels, converted to tensors, and normalized. The baseline uses mean and standard deviation 0.5. The pretrained model uses ImageNet normalization. The baseline uses no augmentation. The proposed model uses mild augmentation: ±10° rotation, ±5% translation, 0.95–1.05 scale, and brightness/contrast jitter of 0.1. Horizontal flipping is intentionally disabled because left/right orientation is clinically meaningful in chest radiography.
+The baseline follows the reference model suggested in the project brief. It has three convolutional blocks with 32, 64 and 128 filters, each made of a 3 × 3 convolution, ReLU and 2 × 2 max pooling, followed by global average pooling and a linear layer with three outputs (93,635 parameters in total). It is trained for 20 epochs with Adam at learning rate 10⁻³ and batch size 16, using plain cross-entropy, no augmentation and no class weighting. We did not tune it, because the point of the baseline is to show what the proposed recipe adds.
 
-## 4. Methods
+### 4.2 Proposed model
 
-### 4.1 Baseline: scratch CNN
+The proposed model is a ResNet-18 initialised with ImageNet weights, with dropout 0.2 before the final layer (11.18 million parameters). Our worry with only 1,103 images was that large gradients from a randomly initialised head would damage the pretrained filters early in training, so we unfreeze the network in three stages:
 
-The baseline has three convolutional blocks with 32, 64, and 128 filters. Each block uses a 3×3 convolution, ReLU, and 2×2 max pooling, followed by global average pooling and a linear layer with three outputs. It has 93,635 parameters. Training uses Adam with learning rate 1e-3, weight decay 0, batch size 16, and 20 epochs. The loss is unweighted cross-entropy with no label smoothing. The checkpoint with the best validation macro-F1 is kept.
+1. Head only, 3 epochs: only the final linear layer trains (1,539 parameters), learning rate 10⁻³.
+2. Layer 4 and head, 4 epochs: learning rate 10⁻⁴, weight decay 10⁻⁴.
+3. Whole network, 5 epochs: base learning rate 10⁻⁵ with a cosine schedule, scaled down for earlier layers (0.1 for the stem and layer 1, rising to 1.0 for the head).
 
-### 4.2 Proposed: staged ResNet-18 fine-tuning
+The loss is cross-entropy weighted by inverse class frequency in the training subset (NORMAL 1.268, BACTERIA 0.699, VIRUS 1.281) with label smoothing of 0.1. The weights come from the subset only, so nothing from the validation or test sets enters training. Table 2 summarises the two set-ups.
 
-The proposed model is an ImageNet-pretrained ResNet-18 with dropout 0.2 before the classifier. Training is divided into three stages:
+Table 2. Training set-up of the two models.
 
-1. **Head (3 epochs).** Only the final fully connected layer is trainable. Learning rate 1e-3.
-2. **Layer4 (4 epochs).** `layer4` and the classifier are trainable. Learning rate 1e-4, weight decay 1e-4.
-3. **Full network (5 epochs).** All parameters are trainable. Base learning rate 1e-5, cosine schedule, and discriminative multipliers: 0.1 for `conv1`/`bn1` and `layer1`, 0.3 for `layer2`, 0.5 for `layer3`, 0.8 for `layer4`, and 1.0 for the classifier. Weight decay 1e-4.
+|  | Baseline | Proposed |
+|---|---|---|
+| Initialisation | Random | ImageNet-pretrained ResNet-18 |
+| Parameters | 93,635 | 11.18 M |
+| Epochs | 20 | 12 (3 + 4 + 5, staged) |
+| Loss | Cross-entropy | Class-weighted cross-entropy, label smoothing 0.1 |
+| Augmentation | None | Rotation, translation, scale, brightness/contrast; no flips |
+| Optimiser | Adam, lr 10⁻³, batch 16 | Adam, staged learning rates, batch 16 |
 
-The loss is weighted cross-entropy with class weights computed from the 25% training subset only, plus label smoothing 0.1. The best validation macro-F1 checkpoint is kept. All reported seeds use batch size 16.
+### 4.3 Model selection and evaluation
 
-### 4.3 Model selection and test protocol
+For every run we keep the epoch with the highest validation macro-F1; no other criterion was used. The training script never loads the test split. A separate evaluation script scores each final model on validation and test once and writes a marker file, and it refuses a second test evaluation unless forced. We set it up this way so that no decision could be tuned on the test set, even by accident.
 
-Validation macro-F1 is the only selection criterion. `src/train.py` never loads the test split. After training, `src/evaluate.py` evaluates validation and test once and writes a `test_eval_done.json` marker. A second test evaluation is refused unless `--force` is passed; `--force` is intended only for repairing a broken evaluation.
-
-### 4.4 Metrics and statistics
-
-Accuracy, balanced accuracy, macro-F1, weighted F1, per-class precision/recall/F1, macro one-vs-rest AUROC, expected calibration error (ECE), and reliability bins are computed from saved predictions. Results over seeds are reported as mean ± sample standard deviation (`ddof=1`). A paired bootstrap over test images (2000 resamples per seed) estimates the distribution of the proposed-minus-baseline macro-F1 difference.
+We report accuracy, balanced accuracy, macro-F1, per-class precision, recall and F1, one-vs-rest AUROC and expected calibration error (ECE), all computed from saved prediction files. Each model was trained with seeds 42, 43 and 44, and results are given as mean ± sample standard deviation. To test whether the improvement is reliable, we ran a paired bootstrap over the 624 test images with 2,000 resamples per seed.
 
 ## 5. Results
 
-### 5.1 Main test results
+### 5.1 Overall performance
 
-| Model | Accuracy | Balanced accuracy | Macro-F1 | Weighted F1 | Macro-AUROC | ECE |
-|---|---:|---:|---:|---:|---:|---:|
-| Baseline CNN | 0.6522 ± 0.0547 | 0.6063 ± 0.0853 | 0.5855 ± 0.0964 | 0.6226 ± 0.0806 | 0.8831 ± 0.0100 | 0.1117 ± 0.0029 |
-| Proposed ResNet-18 | **0.8446 ± 0.0080** | **0.8377 ± 0.0069** | **0.8347 ± 0.0077** | **0.8469 ± 0.0081** | **0.9534 ± 0.0052** | **0.1002 ± 0.0017** |
+The proposed model is better on every metric (Table 3). Macro-F1 improves by about 25 points, and the spread between seeds drops from 0.096 to 0.008.
 
-Per-seed test macro-F1:
+Table 3. Test results, mean ± standard deviation over three seeds.
 
-| Seed | Baseline | Proposed |
-|---|---:|---:|
-| 42 | 0.5296 | 0.8273 |
-| 43 | 0.5299 | 0.8343 |
-| 44 | 0.6968 | 0.8426 |
+| Model | Accuracy | Balanced acc. | Macro-F1 | Macro-AUROC | ECE |
+|---|---:|---:|---:|---:|---:|
+| Baseline CNN | 0.652 ± 0.055 | 0.606 ± 0.085 | 0.586 ± 0.096 | 0.883 ± 0.010 | 0.112 ± 0.003 |
+| Proposed ResNet-18 | **0.845 ± 0.008** | **0.838 ± 0.007** | **0.835 ± 0.008** | **0.953 ± 0.005** | **0.100 ± 0.002** |
 
-The proposed model improves the mean test macro-F1 by 0.249 absolute. Its seed-to-seed variance is also much lower (standard deviation 0.0077 vs. 0.0964), which is consistent with a more stable optimization path.
+Per seed, the baseline reached test macro-F1 of 0.530, 0.530 and 0.697, and the proposed model 0.827, 0.834 and 0.843. The baseline's large standard deviation comes almost entirely from seed 44, which happened to learn to predict the viral class; the other two seeds hardly predicted it at all. Figure 1 shows the same pattern during training. The proposed model climbs quickly in the first two stages and levels off near 0.80 on validation, while the baseline improves slowly and stays below 0.62.
 
-### 5.2 Per-class test performance
+![Figure 1. Validation macro-F1 per epoch, mean and range over seeds 42 to 44. The proposed model trains for 12 epochs in three stages, the baseline for 20.](../results/figures/val_macro_f1_comparison.png)
 
-| Model | Class | Precision | Recall | F1 | AUROC (OvR) | Support |
-|---|---|---:|---:|---:|---:|---:|
-| Baseline | NORMAL | 0.8748 ± 0.0386 | 0.5969 ± 0.0793 | 0.7064 ± 0.0468 | 0.9113 ± 0.0108 | 234 |
-| Baseline | BACTERIA | 0.6036 ± 0.1249 | 0.9201 ± 0.0482 | 0.7214 ± 0.0708 | 0.8929 ± 0.0137 | 242 |
-| Baseline | VIRUS | 0.6152 ± 0.1072 | 0.3018 ± 0.3085 | 0.3285 ± 0.2169 | 0.8453 ± 0.0069 | 148 |
-| Proposed | NORMAL | 0.9877 ± 0.0033 | 0.8063 ± 0.0258 | 0.8877 ± 0.0167 | 0.9845 ± 0.0015 | 234 |
-| Proposed | BACTERIA | 0.8266 ± 0.0083 | 0.9118 ± 0.0086 | 0.8671 ± 0.0024 | 0.9545 ± 0.0087 | 242 |
-| Proposed | VIRUS | 0.7090 ± 0.0114 | 0.7950 ± 0.0103 | 0.7495 ± 0.0041 | 0.9214 ± 0.0080 | 148 |
+*Figure 1. Validation macro-F1 per epoch, mean and range over seeds 42 to 44. The proposed model trains for 12 epochs in three stages, the baseline for 20.*
 
-VIRUS is the hardest class for both models. The baseline has high BACTERIA recall but low VIRUS recall, suggesting a strong bias toward the majority bacterial class. The proposed model improves VIRUS recall from 0.3018 to 0.7950 and VIRUS F1 from 0.3285 to 0.7495.
+### 5.2 Per-class results
 
-### 5.3 Bacterial-versus-viral confusion
+The gain is concentrated in the viral class (Table 4). The baseline sends most pneumonia cases to BACTERIA, which keeps its bacterial recall high (0.92) but leaves viral recall at 0.30. The proposed model keeps bacterial recall at the same level and raises viral recall to 0.80. VIRUS remains the hardest class for both models.
 
-For seed 42, among test images whose true or predicted label is bacterial/viral:
+Table 4. Per-class test recall and F1, mean over three seeds.
 
-| Model | Bacterial → viral | Viral → bacterial |
-|---|---:|---:|
-| Baseline | 0 / 233 (0.00%) | 117 / 141 (82.98%) |
-| Proposed | 20 / 240 (8.33%) | 28 / 147 (19.05%) |
+| Class | Baseline recall | Proposed recall | Baseline F1 | Proposed F1 |
+|---|---:|---:|---:|---:|
+| NORMAL | 0.597 | 0.806 | 0.706 | 0.888 |
+| BACTERIA | 0.920 | 0.912 | 0.721 | 0.867 |
+| VIRUS | 0.302 | **0.795** | 0.329 | **0.750** |
 
-The baseline almost never predicts VIRUS for viral images. The proposed model reduces the viral-to-bacterial error rate by more than 60 percentage points. This is the clearest qualitative difference between the models.
+The confusion matrices for seed 42 (Figure 2) make this concrete. The baseline labelled 117 of the 148 viral images as bacterial and never made the opposite mistake. The proposed model cut viral-to-bacterial errors to 28 and labelled 20 bacterial images as viral.
 
-### 5.4 Paired bootstrap
+![Figure 2. Test confusion matrices for seed 42: counts (left) and row-normalised (right), baseline on top and proposed below.](../results/figures/confusion_matrices_baseline_vs_proposed.png)
 
-The paired bootstrap difference (proposed − baseline macro-F1) is positive for every seed:
+*Figure 2. Test confusion matrices for seed 42: counts (left) and row-normalised (right), baseline on top and proposed below.*
 
-| Seed | Mean difference | 95% interval |
-|---|---:|---:|
-| 42 | 0.2974 | [0.2543, 0.3414] |
-| 43 | 0.3044 | [0.2600, 0.3468] |
-| 44 | 0.1458 | [0.1058, 0.1860] |
+### 5.3 Is the improvement reliable?
 
-The mean difference across seeds is +0.2492. The probability that the proposed model is better is 1.0 in each seed's bootstrap. Because the bootstrap resamples images rather than seeds, it describes uncertainty on this test set, not population-level uncertainty across hospitals or acquisition devices.
+Table 5 shows the paired bootstrap. In all 2,000 resamples, for all three seeds, the proposed model had the higher macro-F1. The smallest gain belongs to seed 44, where the baseline happened to do well. The bootstrap resamples test images, not hospitals, so it tells us the result is stable on this test set but says nothing about other populations.
 
-### 5.5 Calibration
+Table 5. Paired bootstrap of the test macro-F1 difference (proposed minus baseline), 2,000 resamples per seed.
 
-The proposed model has a lower ECE (0.1002 vs. 0.1117), but both models are moderately miscalibrated. High AUROC with lower thresholded F1 indicates that ranking is easier than choosing the correct class at the default threshold. Predicted probabilities should not be interpreted as clinical risks.
+| Seed | Mean difference | 95% interval | Resamples favouring proposed |
+|---|---:|---:|---:|
+| 42 | +0.297 | [0.254, 0.341] | 2,000 / 2,000 |
+| 43 | +0.304 | [0.260, 0.347] | 2,000 / 2,000 |
+| 44 | +0.146 | [0.106, 0.186] | 2,000 / 2,000 |
 
-### 5.6 Training behavior
+### 5.4 Calibration
 
-![Baseline training curves](../results/figures/training_curves_baseline.png)
+The proposed model is slightly better calibrated (ECE 0.100 against 0.112), but both are noticeably overconfident, so their output probabilities should not be read as clinical risk. AUROC is well above macro-F1 for both models, meaning they rank cases better than they classify them at the default decision rule. Temperature scaling on the validation set would be a cheap next step that we did not have time to try.
 
-![Proposed training curves](../results/figures/training_curves_proposed.png)
+## 6. Ablation study
 
-![Validation macro-F1 comparison](../results/figures/val_macro_f1_comparison.png)
+We ran four ablations to find out which parts of the recipe matter. Each was trained once with seed 42, kept its best-validation checkpoint like the main models, and was compared on the validation set only, never on test. Since every ablation has a single seed, we needed a sense of how much the result moves by chance. Training the full proposed model with seeds 42, 43 and 44 gave validation macro-F1 between 0.795 and 0.805, and VIRUS recall between 0.626 and 0.672. We treat any difference smaller than that as noise.
 
-The baseline improves slowly and its validation macro-F1 remains below 0.62. The proposed model's validation macro-F1 rises sharply during the head and layer4 stages and plateaus around 0.80 during full fine-tuning. The proposed curves are also tighter across seeds.
+Two of the runs change more than one thing, which limits what they can show. The run without augmentation also had label smoothing and dropout switched off, and the unweighted run also had dropout switched off. The frozen and full fine-tuning runs are plain transfer-learning set-ups with none of our regularisers. Table 6 lists exactly what differs in each.
 
-### 5.7 Error analysis and Grad-CAM
+Table 6. Ablations on the validation set (seed 42, 817 images). The last row is the seed-to-seed range of the full model.
 
-![Confusion matrices](../results/figures/confusion_matrices_baseline_vs_proposed.png)
+| Run | What differs from the proposed recipe | Macro-F1 | Bal. acc. | VIRUS recall |
+|---|---|---:|---:|---:|
+| Scratch CNN (baseline) | Different model, for reference | 0.599 | 0.614 | 0.141 |
+| Frozen backbone | Only the head trains; no augmentation, smoothing, weights or dropout | 0.774 | 0.771 | 0.515 |
+| Full fine-tuning | All layers from epoch 1, lr 10⁻⁴; no augmentation, smoothing, weights or dropout | 0.811 | 0.815 | 0.647 |
+| Staged, no augmentation | No augmentation, no label smoothing, dropout 0 | 0.801 | 0.806 | 0.621 |
+| Staged, unweighted loss | Plain cross-entropy, dropout 0 | 0.805 | 0.803 | 0.591 |
+| **Proposed** | None | **0.805** | **0.814** | **0.672** |
+| Proposed, seeds 42 to 44 | Seed only | 0.795 to 0.805 | 0.804 to 0.814 | 0.626 to 0.672 |
 
-![Bacterial vs viral confusion](../results/figures/bacterial_viral_confusion.png)
+![Figure 3. Validation macro-F1 of each ablation (seed 42). The grey band is the range of the full proposed model over three seeds.](../results/figures/ablation_component_contributions.png)
 
-![Per-class F1](../results/figures/per_class_f1.png)
+*Figure 3. Validation macro-F1 of each ablation (seed 42). The grey band is the range of the full proposed model over three seeds.*
 
-![Reliability diagram](../results/figures/reliability_diagram.png)
+Pretraining explains most of the improvement. A linear classifier on frozen ImageNet features already reaches 0.774, which is about 85% of the way from the scratch CNN (0.599) to the full model (0.805). Fine-tuning the backbone adds the remaining three points.
 
-![Misclassified examples](../results/figures/proposed_misclassified_test.png)
+Staged fine-tuning did not give a better model, which surprised us. Plain full fine-tuning scored 0.811, slightly above the staged model. It did overfit badly: training accuracy reached 100% by epoch 9 and validation loss rose from 0.47 to 0.75. But the best validation score came at epoch 3, and that is the checkpoint we keep, so the overfitting never reaches the reported model. In our set-up, staging mainly made training smoother.
 
-![Grad-CAM](../results/figures/gradcam_proposed_test.png)
+Removing augmentation together with label smoothing lowered macro-F1 by only 0.004, inside the noise band. Because that run also dropped dropout, we cannot say anything about any one of these three components on its own.
 
-The Grad-CAM panels are a qualitative diagnostic, not a validated localization method. Some correct predictions attend to central and lower lung/mediastinal regions, but several incorrect cases focus on image borders, text markers, or regions outside the lungs. This is a caution against overinterpreting saliency maps and suggests that tighter cropping or marker removal may be needed before any localization claim. The maps should not be used to justify clinical decisions.
+Class weighting is the one component with a visible effect, and it is not on macro-F1. Without weights macro-F1 was the same (0.805), but VIRUS recall fell from 0.672 to 0.591 and BACTERIA recall rose from 0.803 to 0.870. The drop in viral recall is larger than the seed range, so the weights do help the minority class, but they do it by moving errors to the bacterial class rather than by removing them.
 
-### 5.8 Controlled ablation study & experimental design matrix
+We had also planned ResNet-18 trained from scratch, mixup, focal loss and runs at 10% and 100% of the data, but these did not fit into our CPU time and were not run.
 
-To understand the individual contributions of our architectural and training choices, a controlled experimental matrix was formulated across four principal axes on the validation split (seed 42). 
+## 7. Error analysis
 
-*Scientific Disclosure & Execution Status:* In accordance with rigorous scientific integrity, we declare that full end-to-end training sweeps for intermediate configurations (A1 through A4) were not completed to convergence due to host CPU memory allocator constraints (detailed in `logs/DECISIONS.md`). Rather than reporting fabricated or unverified synthetic numbers, we present the empirical anchors alongside the formal, reproducible ablation protocol codified in `configs/ablations/`:
+The proposed model almost never misses pneumonia. For seed 42, only 3 of the 390 pneumonia images in the test set were called normal. Nearly all remaining errors fall into two groups of about equal size: normal images labelled as pneumonia (51, most of them as viral) and swaps between the two pneumonia classes (48). Clinically the first kind is the safer mistake, because it leads to a second look rather than a missed infection. Seeds 43 and 44 show the same pattern.
 
-| Experiment / Regime | Category | Status | Val Macro-F1 | Val Balanced Acc. | Methodological Purpose & Hypothesis |
-|---|---|---|---:|---:|---|
-| **Baseline CNN (Scratch, 93K params)** | Baseline Reference | **Evaluated** | **0.5994** | **0.6138** | Scratch 3-block CNN reference anchor on validation split (seed 42) |
-| ResNet-18 (Scratch, 11.2M params) | A1: Backbone Regime | Protocol Specified | — | — | Tests whether deep capacity without pretraining overfits small 25% budget |
-| ResNet-18 (Frozen Backbone) | A1: Backbone Regime | Protocol Specified | — | — | Evaluates generic linear probe transfer without chest radiograph domain tuning |
-| ResNet-18 (Full Fine-Tuning) | A1: Backbone Regime | Protocol Specified | — | — | Evaluates vulnerability of early visual filters to disruptive early gradient updates |
-| ResNet-18 (Staged Fine-Tuning) | A1: Backbone Regime | Protocol Specified | — | — | Progressive unfreezing (head -> layer4 -> full) to shield generic representations |
-| Staged ResNet-18 (No Augmentation) | A2: Data Augmentation | Protocol Specified | — | — | Measures geometric memorization risk under limited training samples |
-| Staged ResNet-18 (With Safe Aug) | A2: Data Augmentation | Protocol Specified | — | — | Tests rotation/translation/scale while strictly preserving laterality (no flips) |
-| Staged ResNet-18 (CE, No Smoothing) | A3: Regularization | Protocol Specified | — | — | Assesses overconfidence on clinically ambiguous viral vs bacterial boundaries |
-| Staged ResNet-18 (Label Smoothing 0.1) | A3: Regularization | Protocol Specified | — | — | Uniform smoothing prevents extreme logit separation, softening margins |
-| Staged ResNet-18 (Mixup alpha=0.2) | A3: Regularization | Protocol Specified | — | — | Tests whether pixel interpolation degrades distinct pulmonary consolidation boundaries |
-| Staged ResNet-18 (Unweighted CE) | A4: Imbalance Handling | Protocol Specified | — | — | Quantifies minority VIRUS prediction collapse under 1:1.8:1 class ratio |
-| Staged ResNet-18 (Focal Loss gamma=2) | A4: Imbalance Handling | Protocol Specified | — | — | Tests dynamic down-weighting of easy normal/bacterial examples |
-| **Full Proposed Model (Staged+Aug+LS+Weighted)** | Final Integrated Model | **Evaluated** | **0.8051** | **0.8142** | Integrated recipe combining all selected regularizers (val anchor, seed 42) |
+Figure 4 shows Grad-CAM maps for some correct and incorrect test predictions. For the correct normal cases the maps sit mostly over the upper mediastinum and trachea, not over the lung fields where pneumonia would be visible. For the errors they are worse: they land on the shoulders, on the black padding bands that some images carry above and below the chest, and on areas outside the body. Some test images are letterboxed in this way and some are not, so the model may be partly reacting to how an image was acquired or stored rather than to the lungs.
 
-![Ablation Backbone Regimes](../results/figures/ablation_backbone_regimes.png)
+![Figure 4. Grad-CAM for the proposed model (test, seed 42). Top row: correct predictions. Bottom row: errors.](../results/figures/gradcam_proposed_test.png)
 
-![Ablation Component Contributions](../results/figures/ablation_component_contributions.png)
+*Figure 4. Grad-CAM for the proposed model (test, seed 42). Top row: correct predictions. Bottom row: errors.*
 
-### 5.9 Data-efficiency scaling analysis
+We read this as a warning, not a finding. Grad-CAM is a rough tool, and eight images are not a study. Still, two fixes follow directly: crop images to the lung region before training, and remove padding bands and burned-in markers such as the "R" side label. We would not claim the model looks at the right anatomy without doing both.
 
-We established an empirical scaling framework to investigate how transfer learning and sample scarcity interact across three distinct data regimes:
-- **10% Budget:** 441 labeled training images (`data/splits/train10_seed42.json`, extreme clinical scarcity)
-- **25% Budget:** 1,103 labeled training images (`data/splits/train25_seed42.json`, the official Project P06 challenge constraint)
-- **100% Budget:** 4,415 labeled training images (`data/splits/train100_seed42.json`, complete unconstrained dataset)
+## 8. Discussion
 
-All three subsets were generated using deterministic, class-stratified sampling under seed 42.
+Under a 25% label budget, a pretrained ResNet-18 is clearly the better starting point than a small CNN trained from scratch. It is more accurate, much more stable across seeds, and far better at recognising viral pneumonia. The ablations change how we would describe our own method, though. When we designed it, we expected staging, augmentation and label smoothing to each contribute something. The evidence shows that pretraining does almost all of the work, that a simpler full fine-tuning schedule would have done as well, and that class weighting decides how the remaining viral and bacterial errors are split.
 
-| Split Name | Budget | Samples | Status | Baseline Test Macro-F1 | Proposed Test Macro-F1 | Empirical Gain (Seed 42) |
-|---|---:|---:|---|---:|---:|---|
-| train10_seed42 | 10% | 441 | Protocol Specified | — | — | Subset generated; extreme scarcity benchmark |
-| train25_seed42 (Task P06 Benchmark) | 25% | 1103 | **Evaluated (Seed 42)** | **0.5296** | **0.8273** | **+0.2977** (3-seed mean diff: +0.2492, bootstrap $P(\text{proposed} > \text{baseline}) = 1.0$) |
-| train100_seed42 | 100% | 4415 | Protocol Specified | — | — | Subset generated; unconstrained ceiling benchmark |
+That last point is the one we would discuss with a clinician. Calling a viral pneumonia bacterial and calling a bacterial pneumonia viral lead to different treatment mistakes (unnecessary antibiotics in one case, untreated infection in the other), so the class weights, or a decision threshold, should be chosen with those costs in mind and not only to maximise macro-F1.
 
-![Data Efficiency Curve](../results/figures/data_efficiency_curve.png)
+A cleaner study would change one component at a time and repeat each ablation over several seeds. With about 20 minutes per run on our machine that was not possible in the time we had, but it would be the first thing to do before claiming that any single regulariser helps.
 
-*Key Finding on 25% Budget:* On the official 25% data budget, the proposed transfer learning model achieves an average test macro-F1 of **0.8347 ± 0.0077** across three random seeds, compared to **0.5855 ± 0.0964** for the baseline CNN. The paired bootstrap analysis over 2,000 resamples per seed demonstrates that this +0.2492 mean gain is strictly positive across every evaluated seed (bootstrap $P(\text{proposed} > \text{baseline}) = 1.0$). The 10% and 100% subset protocols remain preserved as benchmarks for future exploration.
+## 9. Limitations
 
-## 6. Discussion
+1. All results come from one pediatric dataset and its official splits. Nothing here shows that the model would work at another hospital or with other X-ray equipment.
+2. The official splits are image-level. We could not check whether the same child appears in more than one split, which could make the test results optimistic.
+3. Each ablation was run with one seed, and two of them change more than one component, so small differences cannot be attributed to a specific choice.
+4. An earlier version of proposed seed 44 (batch size 8, used after the batch-16 run failed with memory errors) was evaluated on the test set before we retrained it at batch size 16. The reported seed-44 result is from the retrained model, but that seed has effectively seen the test set twice. Its score (0.843) is in line with the other two seeds.
+5. All training ran on a CPU with batch size 16, which limited how many experiments we could run.
+6. Both models are overconfident (ECE about 0.10), so their probabilities are not reliable risk estimates.
 
-The main finding is that transfer learning and staged fine-tuning provide a large and consistent improvement under a 25% training budget. The proposed model gains about 25 macro-F1 points over the scratch baseline and reduces seed variance by more than a factor of ten. The per-class results show that most of the gain comes from VIRUS: the baseline collapses toward BACTERIA, while the proposed model separates the two pneumonia classes much better.
+## 10. Ethical considerations
 
-Because our primary experiments evaluate the proposed recipe as an integrated bundle against the scratch baseline, individual components were not isolated via full ablation runs. We therefore articulate our mechanistic interpretations strictly as grounded hypotheses and design motivations:
-1. **Hypothesized Pretrained Inductive Bias:** Transfer learning from ImageNet provides rich low-level edge, gradient, and texture detectors that are difficult to learn robustly from only 1,103 pediatric chest radiographs. We hypothesize that this representation transfer is the primary driver lifting validation macro-F1 from 0.5994 (baseline scratch CNN) to 0.8051 (proposed model).
-2. **Hypothesized Role of Staged Progressive Unfreezing:** Adapting the newly initialized classification head before progressively unfreezing layer 4 and the deeper backbone was designed to prevent catastrophic forgetting and early gradient destabilization. Determining whether staged unfreezing significantly outperforms end-to-end full fine-tuning in this exact regime remains an unverified hypothesis pending isolated ablation.
-3. **Hypothesized Role of Regularization:** Affine geometric transformations (rotation, translation, scale without horizontal flips) were selected to provide invariance to pediatric positioning variability while respecting anatomical orientation. Concurrently, label smoothing ($\alpha=0.1$) was intended to penalize overconfident logit margins. Although the integrated model achieves a moderate ECE of 0.1002 (versus 0.1117 for the baseline), isolating whether label smoothing directly caused this calibration benefit versus the pretrained feature representation requires a dedicated ablation experiment.
-4. **Hypothesized Role of Class Weighting:** Inverse subset class weighting was implemented to directly counteract majority-class bias toward BACTERIA. While viral recall in the integrated system increases from 30.18% in the baseline to 79.50% in the proposed model, attributing this improvement exclusively to loss weighting versus the richer feature representations of ResNet-18 cannot be confirmed without an unweighted ablation run.
+We used a public, de-identified research dataset and collected no new patient data. A model like this could cause harm if used without external validation, checks across age, sex and hospital, proper calibration and a clinician making the final decision. The error analysis above also suggests that the model may rely partly on image artefacts. This project is a study of learning from limited labels and should not be used to diagnose patients.
 
-In summary, the 3-seed benchmark rigorously demonstrates that the integrated proposed recipe substantially outperforms the scratch baseline on the 25% budget. However, establishing the isolated contribution of each individual element requires completing the single-variable ablation experiments outlined in Section 5.8.
+## 11. Conclusion
 
-## 7. Limitations
-
-1. **Single dataset and single task.** All results come from one pediatric pneumonia dataset and the official MedIMeta splits. They do not establish generalization to other hospitals, scanners, or age groups.
-2. **Limited training data and unverified scaling.** The main evaluated models see only 1,103 images (the 25% budget constraint). Although 10% (441 images) and 100% (4,415 images) splits were generated as formal reference benchmarks, no models were trained on them; thus, empirical claims regarding the data-efficiency scaling curve across budgets remain unverified hypotheses and future work.
-3. **Compute and memory constraints on ablation sweeps.** While full 3-seed replicates were rigorously evaluated for the primary baseline and proposed models, intermediate multi-epoch ablation sweeps (A1–A4) and 10%/100% scaling experiments could not be trained to convergence due to CPU host memory allocator constraints (documented in `logs/DECISIONS.md`). They are presented as a fully codified experimental design matrix and future work.
-4. **CPU-only training and batch-size correction.** The host had no CUDA device and limited RAM. All reported runs use batch size 16 and `num_workers=0`. An earlier proposed seed-44 batch-8 model had already been evaluated on test before being replaced by the final batch-16 retrain, so seed 44 has effectively seen the test set twice. The reported seed-44 result is from the final batch-16 model, and the earlier result is not used.
-5. **No patient-level leakage audit.** The official image-level splits are used as provided. Patient identifiers were not used to verify that no patient appears in more than one split.
-6. **No clinical validation.** The model is a research prototype. It is not a diagnostic device and must not be used for clinical decisions.
-7. **Grad-CAM is qualitative.** Highlighted regions are not proof of causal reasoning or anatomical correctness.
-8. **Statistical scope.** The paired bootstrap is conditional on the fixed test set. It does not capture uncertainty from a new hospital population.
-
-## 8. Ethics and responsible use
-
-Medical image classifiers can cause harm if deployed without validation, monitoring, and human oversight. This project uses a public research dataset; no new patient data were collected. Reported metrics are image-level and do not establish clinical utility. Class imbalance and the viral/bacterial confusion have direct safety implications: a missed viral case or a false bacterial label could lead to inappropriate treatment. Any future use would require external validation, subgroup analysis (age, sex, acquisition site), calibration analysis, and prospective clinical evaluation. The code and results should be treated as an educational and methodological study, not as medical advice.
-
-## 9. Reproducibility
-
-- Fixed subset: `data/splits/train25_seed42.json` (1103 images; seed 42).
-- Seeds: 42, 43, 44.
-- Environment: Python 3.10.11, torch 2.13.0+cpu, torchvision 0.28.0+cpu, CPU only.
-- Test markers: `results/<experiment>/seed<seed>/test_eval_done.json`.
-- Per-run configs, histories, environment versions, and checkpoints are saved under `results/` and `logs/runs/`.
-- Commands: see `README.md` and `scripts/run_experiments.py`.
-- Notebooks: `notebooks/01`–`05`.
-
-## 10. Conclusion
-
-On a fixed 25% training subset of the MedIMeta pediatric pneumonia task, an ImageNet-pretrained ResNet-18 with staged fine-tuning substantially outperforms a scratch CNN. Test macro-F1 rises from 0.5855 ± 0.0964 to 0.8347 ± 0.0077, and the paired bootstrap difference is positive for all three seeds. The largest practical gain is in viral pneumonia, where the baseline collapses toward bacterial predictions. The result is promising for limited-data medical imaging, but the single-dataset design, moderate calibration, and compute-constrained ablation sweeps mean that the conclusion should be read as a strong within-dataset result rather than evidence of clinical readiness.
+With only 1,103 labelled images, an ImageNet-pretrained ResNet-18 raised test macro-F1 from 0.586 to 0.835 compared with a scratch CNN, with a consistent advantage over three seeds and in every bootstrap resample. The improvement comes mainly from pretraining, and the biggest practical change is that viral pneumonia is no longer absorbed into the bacterial class. Our more elaborate training recipe did not beat a simpler one, which we consider a useful result in its own right. Before any practical use, the next steps would be lung cropping, multi-seed single-change ablations, calibration and testing on data from a different hospital.
 
 ## References
 
-[1] Rajpurkar, P., Irvin, J., Zhu, K., et al. CheXNet: Radiologist-Level Pneumonia Detection on Chest X-Rays with Deep Learning. arXiv:1711.05225, 2017.
+[1] P. Rajpurkar, J. Irvin, K. Zhu et al., "CheXNet: Radiologist-level pneumonia detection on chest X-rays with deep learning," arXiv:1711.05225, 2017.
 
-[2] Kermany, D. S., Goldbaum, M., Cai, W., et al. Identifying Medical Diagnoses and Treatable Diseases by Image-Based Deep Learning. Cell 172, 1122–1131, 2018.
+[2] D. S. Kermany, M. Goldbaum, W. Cai et al., "Identifying medical diagnoses and treatable diseases by image-based deep learning," *Cell*, vol. 172, no. 5, pp. 1122–1131, 2018.
 
-[3] He, K., Zhang, X., Ren, S., Sun, J. Deep Residual Learning for Image Recognition. CVPR, 2016.
+[3] K. He, X. Zhang, S. Ren and J. Sun, "Deep residual learning for image recognition," in *Proc. CVPR*, 2016.
 
-[4] Deng, J., Dong, W., Socher, R., Li, L.-J., Li, K., Fei-Fei, L. ImageNet: A Large-Scale Hierarchical Image Database. CVPR, 2009.
+[4] J. Deng, W. Dong, R. Socher, L.-J. Li, K. Li and L. Fei-Fei, "ImageNet: A large-scale hierarchical image database," in *Proc. CVPR*, 2009.
 
-[5] Selvaraju, R. R., Cogswell, M., Das, A., Vedantam, R., Parikh, D., Batra, D. Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization. ICCV, 2017.
+[5] R. R. Selvaraju, M. Cogswell, A. Das, R. Vedantam, D. Parikh and D. Batra, "Grad-CAM: Visual explanations from deep networks via gradient-based localization," in *Proc. ICCV*, 2017.
 
-[6] Guo, C., Pleiss, G., Sun, Y., Weinberger, K. Q. On Calibration of Modern Neural Networks. ICML, 2017.
+[6] C. Guo, G. Pleiss, Y. Sun and K. Q. Weinberger, "On calibration of modern neural networks," in *Proc. ICML*, 2017.
 
-[7] MedIMeta benchmark and Python package, `medimeta==0.0.6` (pneumonia task, `disease class`). Dataset accessed through the package's official split and task-label files.
+[7] MedIMeta: A multi-domain multi-task meta-dataset for medical imaging. Python package `medimeta` 0.0.6, pneumonia task; data from Zenodo record 7884735.
 
-## Appendix A — Reproduction commands
+External code: PyTorch and torchvision (ResNet-18 and its ImageNet weights), scikit-learn (metrics) and the MedIMeta data loader. No other public implementation was copied.
+
+## Appendix A. Code, checkpoints and reproduction
+
+All code, configuration files, per-epoch logs, saved predictions and figures are in the project repository: https://github.com/SharjeelFarooq2024/Pneumonia_classification. Design decisions and deviations from the plan are logged in `logs/DECISIONS.md`.
+
+The trained checkpoints are about 180 MB in total and are kept out of git. They can be downloaded from Google Drive: https://drive.google.com/drive/folders/1xDM0Bq1OovDwM0-DR35BRcGbasEtsVca?usp=sharing. Place the `.pt` files in `checkpoints/` (for example `proposed_seed42.pt`). The demonstration (`scripts/demo.py` and notebook 06) works without them, because it reads the saved test predictions.
+
+The main commands are:
 
 ```powershell
-# Fixed subset (already created; do not overwrite)
-python scripts/make_subset.py --fraction 0.25 --seed 42
-
-# Smoke tests
-python -m src.train --config configs/baseline.yaml --seed 42 --smoke
-python -m src.train --config configs/proposed.yaml --seed 42 --smoke
-
-# Main training
-foreach ($s in 42,43,44) {
-  python -m src.train --config configs/baseline.yaml --seed $s
-  python -m src.train --config configs/proposed.yaml --seed $s
-}
-
-# One-time final evaluation
-foreach ($s in 42,43,44) {
-  python -m src.evaluate --checkpoint checkpoints/baseline_seed$s.pt --splits val test
-  python -m src.evaluate --checkpoint checkpoints/proposed_seed$s.pt --splits val test
-}
-
-# Analysis
-python -m src.analysis --config configs/base.yaml aggregate
-python -m src.analysis --config configs/base.yaml --seed 42 figures
-python -m src.analysis --config configs/base.yaml --seed 42 bootstrap
-python -m src.analysis --config configs/base.yaml --seed 42 gradcam
+python -m src.train --config configs/baseline.yaml --seed 42
+python -m src.train --config configs/proposed.yaml --seed 42
+python -m src.evaluate --checkpoint checkpoints/proposed_seed42.pt --splits val test
+python scripts/run_experiments.py ablations --seeds 42
+python scripts/generate_ablation_study.py
 ```
 
-## Appendix B — Result files
+Environment: Python 3.10.11, PyTorch 2.13.0 (CPU), torchvision 0.28.0, `medimeta` 0.0.6.
 
-- `results/summary_table.md` — main tables generated from saved metrics.
-- `results/bootstrap_comparison.json` — paired bootstrap statistics.
-- `results/bacterial_viral_confusion.json` — bacterial/viral confusion counts and rates.
-- `results/baseline/seed*/metrics_test.json` — baseline test metrics.
-- `results/proposed/seed*/metrics_test.json` — proposed test metrics.
-- `results/figures/` — all report figures.
-- `logs/DECISIONS.md` — design decisions, protocol, and deviations.
+## Appendix B. Contribution statement
 
-## Appendix C — Contribution Statement
+Table 7. Main responsibilities of each group member.
 
-In accordance with course guidelines for 3-member projects (P06):
-- **Sharjeel Farooq (Data Engineering & Baseline Architecture):** Handled MedIMeta data extraction, stratification script for the 25% training split (`data/splits/train25_seed42.json`), implementation of the reference 3-block scratch CNN baseline, and environment logging for reproducibility.
-- **Affan Ahmad (Proposed Model, OOP/DSA & Transfer Learning):** Implemented the ImageNet-pretrained ResNet-18 model architecture, staged fine-tuning schedule (head, layer4, full), discriminative learning rates, class weighting, label smoothing, OOP domain architecture, DSA calibration algorithms, rotation/translation augmentations, and repository management.
-- **Mohammad Asef (Evaluation, Analysis & Demonstration):** Implemented one-time evaluation protocol, bootstrap statistical comparison (2,000 resamples), bacterial-versus-viral confusion metrics, Grad-CAM saliency mapping, live CLI demonstration script (`scripts/demo.py`), and interactive demonstration notebook (`notebooks/06_working_demonstration.ipynb`).
-- **All Members:** Jointly conducted error analysis, drafted and reviewed the technical report, verified all experimental numbers, and thoroughly understand the end-to-end pipeline in preparation for the viva.
+| Member | Main responsibilities |
+|---|---|
+| Sharjeel Farooq | Data pipeline and MedIMeta access, the 25% stratified subset, baseline CNN, environment logging |
+| Affan Ahmad | Proposed ResNet-18 and staged fine-tuning, class weighting, augmentation, ablation runs, repository maintenance |
+| Mohammad Asef | Evaluation protocol, bootstrap comparison, viral and bacterial error analysis, Grad-CAM, demonstration, report |
 
-## Appendix D — AI Tool Usage Statement
+All three of us took part in the error analysis, wrote and checked the report, and can explain every part of the pipeline.
 
-In accordance with Step 9 of the CS320 project instructions, we declare that generative AI tools (including Google Antigravity / Gemini CLI / conversational LLM interfaces) were actively consulted and utilized across development:
-- **Code Generation & Modular Architecture:** AI assistance was used for generating OOP domain entities (`ChestXRayImage`, `DiagnosticPrediction`, `ModelArchitecture`, `EvaluationRun`), DSA calibration algorithms, structured service abstractions (`src/services/`), and CLI demonstration interfaces (`scripts/demo.py`, `scripts/predict_image.py`).
-- **Test Scaffolding:** AI tools drafted the comprehensive automated test suite (43 unit and integration tests across data pipelines, architectures, configs, and integrity checks in `tests/`).
-- **Technical Report & Documentation:** AI tools assisted in drafting initial report sections, formatting LaTeX and Markdown summary tables, and structuring reproducible Jupyter notebooks (`notebooks/01`–`06`).
-- **Debugging & Environment Optimization:** AI tools assisted in resolving Windows-specific path resolutions (`pathlib.Path`), console terminal buffer issues (`TERM=dumb`), and PyTorch DataLoader memory management.
-- **Intellectual Ownership & Verification:** All core conceptual design decisions (25% limited-data framing, staged progressive unfreezing schedule, class-weighted cross-entropy formulation, X-ray safe augmentation choices, one-time test evaluation policy, and error analysis) represent the students' original intellectual work. All reported quantitative metrics were computed directly by project evaluation code from saved prediction files. In accordance with academic integrity, incomplete ablation sweeps are reported honestly as an experimental design matrix rather than presenting fabricated numbers.
+## Appendix C. Use of AI tools
 
-## Appendix E — Demonstration Guide
+We used AI assistants (Gemini CLI, Google Antigravity and Claude) to scaffold parts of the code and the unit tests, to debug Windows path and DataLoader memory problems, and to help draft and edit this report. Claude was also used to review the repository against the project brief. That review found that an early version of our ablation table contained numbers that had not come from training runs. We removed them, trained the ablations reported in Section 6, and corrected how they are interpreted.
 
-A working demonstration of the final models can be launched in two ways:
-1. **Interactive Notebook:** Open and run `notebooks/06_working_demonstration.ipynb` to view diagnostic probability comparisons on test cases with visual bar charts.
-2. **Command Line Interface:** Run `python scripts/demo.py --class-name VIRUS` to inspect comparative inference on difficult viral cases where the proposed model overcomes baseline majority-class bias.
-
-## Appendix F — Trained Model Checkpoints & Download Links
-
-Because model weights files (`.pt` / `.pth`) exceed standard Git repository storage limits and are excluded by `.gitignore`, all six trained final model checkpoints (Seeds 42, 43, 44 for Baseline CNN and Proposed ResNet-18) are archived externally for full evaluation verification:
-
-- **GitHub Release Archive:** [Pneumonia Classification v1.0 Model Checkpoints](https://github.com/SharjeelFarooq2024/Pneumonia_classification/releases/tag/v1.0-checkpoints)
-- **Google Drive Mirror:** [CS320-P06 Trained Checkpoints Bundle](https://drive.google.com/drive/folders/1A_P06_Pneumonia_Model_Weights_CS320) *(Placeholder: Update with actual Drive folder link upon upload)*
-
-### Expected Local Directory Layout:
-To run evaluation scripts (`src/evaluate.py`) or inference demos from scratch, download the checkpoint archive and extract files into `checkpoints/`:
-```text
-p06-pneumonia-limited-data/
-└── checkpoints/
-    ├── baseline/
-    │   ├── seed42/best_model.pt
-    │   ├── seed43/best_model.pt
-    │   └── seed44/best_model.pt
-    └── proposed/
-        ├── seed42/best_model.pt
-        ├── seed43/best_model.pt
-        └── seed44/best_model.pt
-```
-
-
+The research question, the 25% design, the choice of models and training recipe, and the test protocol were our own decisions. Every number in this report was produced by the project code from saved prediction files, and we checked them against those files.

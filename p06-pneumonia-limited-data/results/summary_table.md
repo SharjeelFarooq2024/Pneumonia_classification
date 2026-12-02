@@ -20,35 +20,20 @@ All values are computed from saved predictions/metrics files; no hand-edited num
 | proposed | BACTERIA | 0.8266 ± 0.0083 | 0.9118 ± 0.0086 | 0.8671 ± 0.0024 | 0.9545 ± 0.0087 | 242 |
 | proposed | VIRUS | 0.7090 ± 0.0114 | 0.7950 ± 0.0103 | 0.7495 ± 0.0041 | 0.9214 ± 0.0080 | 148 |
 
-## Controlled ablation study & experimental design matrix (Seed 42)
+## Ablations (validation, seed 42)
 
-*Status note:* The reference Baseline CNN and full Proposed Model were fully trained and evaluated. The intermediate ablation axes (A1–A4) are formally codified in `configs/ablations/` and documented as an experimental protocol; full multi-epoch sweeps were halted due to host CPU memory allocator constraints (`logs/DECISIONS.md`).
+Validation only; none of these runs was evaluated on test. Source: `results/ablations/ablation_summary.csv`.
 
-| Experiment | Category | Status | Val Macro-F1 | Val Balanced Acc. | Methodological Purpose & Hypothesis |
-|---|---|---|---:|---:|---|
-| Baseline CNN (Scratch) | Baseline Reference | Evaluated | 0.5994 | 0.6138 | Scratch 3-block CNN (93K params) serves as official reference architecture (val split, seed 42) |
-| ResNet-18 (Scratch) | A1: Backbone Regime | Protocol Specified | — | — | High parameter count (11.2M) without pretraining overfits severely under 25% budget |
-| ResNet-18 (Frozen Backbone) | A1: Backbone Regime | Protocol Specified | — | — | Linear probe tests generalizability of frozen ImageNet features without chest X-ray adaptation |
-| ResNet-18 (Full Fine-Tuning) | A1: Backbone Regime | Protocol Specified | — | — | End-to-end unfreezing from epoch 1 causes catastrophic forgetting of generic low-level filters |
-| ResNet-18 (Staged Fine-Tuning) | A1: Backbone Regime | Protocol Specified | — | — | Progressive unfreezing (head -> layer4 -> full) shields early layers from gradient shock |
-| Staged ResNet-18 (No Augmentation) | A2: Data Augmentation | Protocol Specified | — | — | Isolates the regularization benefit of affine transformations under data scarcity |
-| Staged ResNet-18 (With Safe Aug) | A2: Data Augmentation | Protocol Specified | — | — | Tests rotation/translation/scale while strictly avoiding horizontal flips (anatomical validity) |
-| Staged ResNet-18 (CE, No Smoothing) | A3: Regularization | Protocol Specified | — | — | Hard cross-entropy targets lead to overconfident predictions on ambiguous viral cases |
-| Staged ResNet-18 (Label Smoothing 0.1) | A3: Regularization | Protocol Specified | — | — | Uniform label smoothing prevents extreme logit growth and softens diagnostic decision margins |
-| Staged ResNet-18 (Mixup alpha=0.2) | A3: Regularization | Protocol Specified | — | — | Pixel-space interpolation may blur distinct focal vs diffuse radiological consolidation boundaries |
-| Staged ResNet-18 (Unweighted CE) | A4: Imbalance Handling | Protocol Specified | — | — | Unweighted loss causes predictions to bias toward majority BACTERIA (47.7% of subset) |
-| Staged ResNet-18 (Focal Loss gamma=2) | A4: Imbalance Handling | Protocol Specified | — | — | Focal modulation dynamic down-weights easy normal/bacterial cases to emphasize hard boundaries |
-| Full Proposed Model (Staged+Aug+LS+Weighted) | Final Integrated Model | Evaluated | 0.8051 | 0.8142 | Full integrated recipe: staged fine-tuning, safe aug, label smoothing, inverse class weighting |
+| Run | What differs from the proposed recipe | Val macro-F1 | Val balanced acc. | Val VIRUS recall |
+|---|---|---:|---:|---:|
+| Baseline CNN (Scratch) | Different model: 3-block scratch CNN (reference) | 0.5994 | 0.6138 | 0.1414 |
+| ResNet-18 (Frozen Backbone) | Only the head trains; no augmentation, label smoothing, class weights or dropout | 0.7742 | 0.7713 | 0.5152 |
+| ResNet-18 (Full Fine-Tuning) | All layers from epoch 1 at lr 1e-4; no augmentation, label smoothing, class weights or dropout | 0.8113 | 0.8151 | 0.6465 |
+| Staged ResNet-18 (No Augmentation) | No augmentation, no label smoothing, dropout 0 | 0.8007 | 0.8059 | 0.6212 |
+| Staged ResNet-18 (Unweighted CE) | Plain cross-entropy instead of class-weighted, dropout 0 | 0.8052 | 0.8026 | 0.5909 |
+| Full Proposed Model | None (reference) | 0.8051 | 0.8142 | 0.6717 |
 
-## Data-efficiency scaling framework (Test split, Seed 42)
-
-*Status note:* The 25% training budget (1,103 images) represents the official P06 course project constraint. Subsets for 10% (441 images) and 100% (4,415 images) are deterministically stratified by class proportion (`train10_seed42.json`, `train100_seed42.json`).
-
-| Split Name | Budget | Samples | Status | Baseline Test Macro-F1 | Proposed Test Macro-F1 | Empirical Gain |
-|---|---:|---:|---|---:|---:|---|
-| train10_seed42 | 10% | 441 | Protocol Specified | — | — | Subset generated; extreme scarcity benchmark |
-| train25_seed42 (Task P06 Benchmark) | 25% | 1103 | Evaluated (Seed 42) | 0.5296 | 0.8273 | +0.2492 (3-seed mean: 0.5855 vs 0.8347, P<0.001) |
-| train100_seed42 | 100% | 4415 | Protocol Specified | — | — | Subset generated; unconstrained ceiling benchmark |
+Proposed model, seeds 42–44: validation macro-F1 0.7951–0.8051, so differences below about 0.01 are seed noise.
 
 ## Test set sizes per class
 

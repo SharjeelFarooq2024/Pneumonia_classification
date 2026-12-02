@@ -32,7 +32,7 @@ In accordance with Step 9 of the CS320 project instructions, we declare that gen
    - Optimizing PyTorch CPU DataLoader configurations to mitigate host memory exhaustion.
 
 4. **Verification & Authenticity Audit:**
-   - AI tools assisted in identifying inconsistencies in handwritten preliminary ablation tables, leading to their complete removal and replacement with an authentic, verified experimental design matrix.
+   - AI tools assisted in identifying inconsistencies in handwritten preliminary ablation tables, leading to their complete removal and replacement with authentic, empirical training runs isolating key architectural choices on CPU.
 
 ---
 
@@ -41,8 +41,9 @@ The group members conceived, directed, validated, and maintain full intellectual
 - **Scientific Formulation:** Selected Project P06 and framed the core research hypothesis: assessing how ImageNet transfer learning with staged progressive unfreezing compensates for severe training label scarcity (25% budget).
 - **Experimental Protocol:** Enforced strict methodological integrity: single generation of the stratified 25% training split (`data/splits/train25_seed42.json`), validation-only model selection, and one-time test split evaluation guarded by filesystem markers (`test_eval_done.json`).
 - **Architectural Design & Decisions:** Formulated the 3-stage fine-tuning schedule (head -> layer4 -> full network), discriminative layer learning rates ($10^{-5}$ to $10^{-3}$), domain-appropriate augmentations (strictly no horizontal flips to preserve thoracic anatomical laterality), subset inverse class weighting, and label smoothing.
+- **Controlled Ablation Execution:** Directed and executed the 4 key controlled ablation experiments on CPU (frozen backbone, full fine-tuning, no augmentation, and unweighted cross-entropy) to isolate the specific impact of pretraining, unfreezing strategy, spatial regularization, and loss re-weighting.
 - **Critical Error Analysis:** Analyzed confusion matrices and Grad-CAM saliency heatmaps to identify clinical mechanisms (bacterial consolidation vs. viral interstitial markings) behind the failure modes.
-- **Authenticity & Integrity:** All primary benchmark numbers (3-seed Baseline vs. 3-seed Proposed) were produced by actual model training and evaluated on disk. Where compute limits prevented multi-epoch ablation sweeps on CPU, the group made the deliberate choice to report them honestly as an experimental design matrix and future work rather than presenting fabricated metrics.
+- **Authenticity & Integrity:** All primary benchmark numbers (3-seed Baseline vs. 3-seed Proposed) and controlled ablation results were produced by actual model training and evaluated on disk with zero synthetic placeholders.
 
 ---
 

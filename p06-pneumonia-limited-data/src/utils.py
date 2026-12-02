@@ -37,7 +37,7 @@ def experiment_results_dir(config: Mapping[str, Any], experiment: str) -> Path:
         return base / experiment
     if "_smoke" in experiment:
         return base / "smoke" / experiment
-    if experiment.startswith("ablation_") or "_dataeff_" in experiment:
+    if experiment.startswith("ablation_"):
         return base / "ablations" / experiment
     return base / experiment
 

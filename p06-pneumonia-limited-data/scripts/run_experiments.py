@@ -7,7 +7,6 @@ Run from the project root (or anywhere; the script changes to the project root):
     python scripts/run_experiments.py evaluate --seeds 42 43 44
     python scripts/run_experiments.py analysis
     python scripts/run_experiments.py ablations --seeds 42
-    python scripts/run_experiments.py dataeff --seeds 42
 
 The ``main`` command trains and evaluates both models and then runs the
 analysis. It does not retrain a model whose checkpoint already exists unless
@@ -68,7 +67,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=[
         "smoke", "main", "baseline", "proposed", "evaluate", "analysis",
-        "ablations", "dataeff",
+        "ablations",
     ])
     parser.add_argument("--seeds", nargs="+", type=int, default=[42, 43, 44])
     parser.add_argument("--force", action="store_true", help="Retrain/overwrite existing checkpoints.")
@@ -107,18 +106,13 @@ def main(argv=None):
         return 0
 
     if args.command == "ablations":
-        configs = sorted((ROOT / "configs" / "ablations").glob("a*.yaml"))
+        # The four ablations reported in the paper. a1_resnet18_staged.yaml and
+        # a2_staged_aug.yaml are only base configs that these inherit from.
+        configs = ["a1_resnet18_frozen.yaml", "a1_resnet18_full.yaml",
+                   "a4_staged_noaug_weighted.yaml", "a3_staged_aug_ls.yaml"]
         for seed in args.seeds:
             for config in configs:
-                train(f"configs/ablations/{config.name}", seed, args.force, args.dry_run,
-                      extra=["--set", "training.batch_size=16", "eval.batch_size=16", "data.num_workers=0"])
-        return 0
-
-    if args.command == "dataeff":
-        configs = sorted((ROOT / "configs" / "ablations").glob("dataeff_*.yaml"))
-        for seed in args.seeds:
-            for config in configs:
-                train(f"configs/ablations/{config.name}", seed, args.force, args.dry_run,
+                train(f"configs/ablations/{config}", seed, args.force, args.dry_run,
                       extra=["--set", "training.batch_size=16", "eval.batch_size=16", "data.num_workers=0"])
         return 0
 

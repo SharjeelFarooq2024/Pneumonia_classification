@@ -10,8 +10,6 @@ def test_split_files_exist():
     splits_dir = ROOT / "data" / "splits"
     assert splits_dir.exists(), "Splits directory must exist"
     assert (splits_dir / "train25_seed42.json").exists(), "25% subset file must exist"
-    assert (splits_dir / "train10_seed42.json").exists(), "10% subset file must exist"
-    assert (splits_dir / "train100_seed42.json").exists(), "100% split file must exist"
     assert (splits_dir / "split_indices.json").exists(), "Split indices manifest must exist"
 
 def test_train25_subset_properties():

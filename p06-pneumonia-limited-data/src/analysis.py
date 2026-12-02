@@ -232,40 +232,13 @@ def aggregate_results(config: Mapping[str, Any]) -> pd.DataFrame:
     else:
         lines.append("| (none yet) | — | — | — | — |")
 
-    dataeff = df[df.experiment.str.contains("_dataeff_", regex=False)].copy()
-    lines += ["", "## Data-efficiency curve (test macro-F1; supplementary — 100% is context only)", "",
-              "| Model | Train fraction | Test macro-F1 | Seeds |", "|---|---|---|---|"]
-    if len(dataeff):
-        for exp in sorted(dataeff.experiment.unique()):
-            frac = exp.rsplit("_", 1)[-1] + "%"
-            model = "baseline" if exp.startswith("baseline") else ("proposed" if exp.startswith("proposed") else exp)
-            sub = dataeff[(dataeff.experiment == exp) & (dataeff.split == "test")]
-            lines.append(f"| {model} | {frac} | {_mean_std(dataeff, exp, 'test', 'macro_f1')} | {sub.seed.nunique()} |")
-        for exp in MAIN_EXPERIMENTS:
-            if (df.experiment == exp).any() and (df[(df.experiment == exp) & (df.split == 'test')]).shape[0]:
-                lines.append(f"| {exp} | 25% | {_mean_std(df, exp, 'test', 'macro_f1')} | "
-                             f"{df[(df.experiment == exp) & (df.split == 'test')].seed.nunique()} |")
-    else:
-        lines.append("| (none yet) | — | — | — |")
-
-    test_rows = df[(df.split == "test") & (df.experiment.isin(MAIN_EXPERIMENTS))]
-    lines += ["", "## Test set sizes per class", ""]
-    if len(test_rows):
-        for c in CLASS_ORDER:
-            vals = test_rows[f"support_{c}"].dropna().astype(int)
-            if len(vals):
-                lines.append(f"- {c}: {int(vals.iloc[0])}")
-        lines.append(f"- Total: {int(test_rows['n'].iloc[0])}")
-    else:
-        lines.append("- Not yet evaluated.")
-
     lines += ["", "## Notes", "",
               "- Baseline uses random initialization, unweighted CE, Adam 1e-3, 20 epochs, no augmentation, no label smoothing.",
               "- Proposed uses ImageNet-pretrained ResNet-18 with staged fine-tuning plus the components selected on validation.",
               "- The 25% stratified subset (seed 42) is identical across every experiment and was created once.",
               "- Test was evaluated once per final model, after training and model selection were frozen.",
               "- All reported main runs use batch size 16.",
-              "- Ablations and data-efficiency models were not completed on the CPU host; no numbers are claimed for them.",
+              "- Ablations were evaluated on validation only (seed 42); see results/ablations/ablation_summary.csv.",
               ""]
     (out / "summary_table.md").write_text("\n".join(lines), encoding="utf-8")
     print(f"Wrote {out / 'summary_table.csv'} and {out / 'summary_table.md'}")
@@ -444,53 +417,6 @@ def plot_reliability(config: Mapping[str, Any], seed: int = 42) -> None:
     plt.legend(loc="lower right")
     plt.tight_layout()
     plt.savefig(fig_dir / "reliability_diagram.png", dpi=150)
-    plt.close()
-
-
-def plot_data_efficiency(config: Mapping[str, Any]) -> None:
-    fig_dir = resolve_path(config["paths"]["figures"])
-    df = scan_result_rows(config)
-    test = df[df.split == "test"]
-    fractions = {"10": 10, "25": 25, "100": 100}
-
-    def gather(prefix: str) -> List[Tuple[int, float, float, float]]:
-        points = []
-        for exp in test.experiment.unique():
-            if not exp.startswith(prefix):
-                continue
-            if "_dataeff_" in exp:
-                frac = exp.rsplit("_", 1)[-1]
-            elif exp == prefix:
-                frac = "25"
-            else:
-                continue
-            if frac not in fractions:
-                continue
-            vals = test[(test.experiment == exp) & (test.split == "test")]["macro_f1"].dropna().astype(float)
-            if len(vals):
-                points.append((fractions[frac], vals.mean(), vals.std(ddof=1) if len(vals) > 1 else 0.0, len(vals)))
-        return sorted(points)
-
-    plt.figure(figsize=(6.5, 4.2))
-    any_points = False
-    for prefix, color in [("baseline", "#4c72b0"), ("proposed", "#dd8452")]:
-        points = gather(prefix)
-        if len(points) < 2:
-            continue
-        xs = [p[0] for p in points]
-        ys = [p[1] for p in points]
-        errs = [p[2] for p in points]
-        plt.errorbar(xs, ys, yerr=errs, marker="o", capsize=3, label=prefix, color=color)
-        any_points = True
-    if any_points:
-        plt.xscale("log")
-        plt.xticks([10, 25, 100], ["10%", "25% (official)", "100% (context)"])
-        plt.xlabel("Fraction of the training split used")
-        plt.ylabel("Test macro-F1")
-        plt.title("Data efficiency")
-        plt.legend()
-        plt.tight_layout()
-        plt.savefig(fig_dir / "data_efficiency_curve.png", dpi=150)
     plt.close()
 
 
@@ -745,7 +671,6 @@ def main(argv=None) -> int:
         bacterial_viral_analysis(config, seed=args.seed)
         plot_per_class_f1(config, seed=args.seed)
         plot_reliability(config, seed=args.seed)
-        plot_data_efficiency(config)
         plot_misclassified(config, seed=args.seed)
     if args.command in ("bootstrap", "all"):
         bootstrap_comparison(config)

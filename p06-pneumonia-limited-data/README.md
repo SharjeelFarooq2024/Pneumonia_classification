@@ -47,8 +47,6 @@ The official experimental subset is `data/splits/train25_seed42.json`:
 - maximum absolute class-proportion difference from the full training split: 0.0004
 - created once and reused by every reported experiment
 
-Supplementary stratified splits `train10_seed42.json` (441 images) and `train100_seed42.json` (4415 images) were generated as formal benchmarks for data-efficiency scaling analysis (Section 5.9 and `results/ablations/data_efficiency_summary.csv`).
-
 ---
 
 ## Architecture
@@ -363,17 +361,31 @@ The runner skips existing checkpoints unless `--force` is supplied. All reported
 
 ---
 
-## Ablation protocol & experimental design matrix
+## Controlled ablation study & empirical findings
 
-The 14 ablation experiments under `configs/ablations/` are formally codified as an experimental protocol across four axes (backbone regimes, augmentation, loss regularization, class weighting). Due to host CPU memory allocator constraints (`logs/DECISIONS.md`), multi-epoch sweeps were halted, and are reported honestly as an experimental design matrix and future work rather than simulated with unverified numbers. Real validation anchors are evaluated for Baseline CNN (0.5994 macro-F1, 0.6138 balanced acc) and Proposed Staged ResNet-18 (0.8051 macro-F1, 0.8142 balanced acc).
+Four ablations were trained with seed 42 and compared on the validation split only (no test evaluation):
+
+| Run | Changed vs. proposed | Val macro-F1 | Val bal. acc. | VIRUS recall |
+|---|---|---:|---:|---:|
+| Frozen backbone (linear probe) | only `fc` trained; no aug/LS/weights/dropout | 0.7742 | 0.7713 | 0.515 |
+| Full fine-tuning | all layers from epoch 1; no aug/LS/weights/dropout | 0.8113 | 0.8151 | 0.647 |
+| Staged, no augmentation | no aug, no LS, dropout 0 | 0.8007 | 0.8059 | 0.621 |
+| Staged, unweighted CE | plain CE, dropout 0 | 0.8052 | 0.8026 | 0.591 |
+| Proposed (seed 42) | — | 0.8051 | 0.8142 | 0.672 |
+
+The proposed model varies by 0.010 macro-F1 across seeds 42–44, so smaller differences are noise. Reading: pretraining gives most of the gain; full fine-tuning is as good as staged; augmentation + label smoothing show no measurable effect; class weighting trades BACTERIA recall for VIRUS recall. Two runs change more than one component, so they do not isolate a single choice.
+
+The table and `results/figures/ablation_component_contributions.png` are rebuilt from the saved metric files by `python scripts/generate_ablation_study.py`. The runs themselves can be repeated with `python scripts/run_experiments.py ablations --seeds 42`.
 
 ---
 
 ## Trained model checkpoints
 
-PyTorch model weight files (`.pt`) are excluded from Git tracking via `.gitignore` to prevent repository bloat (~180 MB across all seeds and architectures). All ground-truth evaluation artifacts—including test predictions CSVs, classification metrics JSONs, per-epoch histories, confusion matrices, and bootstrap comparisons—are tracked under `results/`.
+The trained weights are too large for git (about 180 MB in total), so they are shared on Google Drive:
 
-When checkpoints are provided or transferred locally for inference (`scripts/predict_image.py`) or full re-evaluation (`src/evaluate.py`), place them into the `checkpoints/` folder using the canonical naming structure expected by the scripts:
+**[Download the checkpoints](https://drive.google.com/drive/folders/1xDM0Bq1OovDwM0-DR35BRcGbasEtsVca?usp=sharing)**
+
+Put the `.pt` files in `checkpoints/` with the names below; `src/evaluate.py` and `scripts/predict_image.py` expect exactly these names. The demo and notebook 06 do not need them, because they read the saved predictions in `results/`.
 ```text
 p06-pneumonia-limited-data/checkpoints/
 ├── baseline_seed42.pt
@@ -381,7 +393,11 @@ p06-pneumonia-limited-data/checkpoints/
 ├── baseline_seed44.pt
 ├── proposed_seed42.pt
 ├── proposed_seed43.pt
-└── proposed_seed44.pt
+├── proposed_seed44.pt
+├── ablation_a1_resnet18_frozen_seed42.pt
+├── ablation_a1_resnet18_full_seed42.pt
+├── ablation_a4_staged_noaug_weighted_seed42.pt
+└── ablation_a3_staged_aug_ls_seed42.pt
 ```
 
 ---
@@ -389,7 +405,7 @@ p06-pneumonia-limited-data/checkpoints/
 ## Limitations and deviations
 
 - **All reported main runs use batch size 16.** An earlier proposed seed-44 batch-8 run was replaced by a batch-16 retrain, and the new model was re-evaluated. Because the earlier model had already been evaluated on test, seed 44 has effectively seen the test set twice; this is disclosed in `logs/DECISIONS.md`.
-- **Ablation sweeps were compute-constrained on CPU.** As disclosed in `logs/DECISIONS.md`, multi-epoch sweeps for A1–A4 and 10%/100% data efficiency are documented as a formal experimental protocol and design matrix rather than reporting unverified numbers.
+- **Ablations are single-seed.** The four ablations ran once (seed 42), and two of them change more than one component, so differences below the proposed model's own seed spread (about 0.01 macro-F1) are not attributed to any component.
 - Single dataset, single task, image-level official splits. Patient-level leakage was not separately audited.
 - Calibration is moderate (proposed ECE about 0.100). AUROC is high, but thresholded F1 is lower, especially for VIRUS.
 - Grad-CAM is qualitative. Some incorrect cases attend to borders or text markers, so saliency maps are not evidence of correct localization.
@@ -410,8 +426,6 @@ data/
   raw/pneumonia/             # MedIMeta data (not committed)
   splits/
     train25_seed42.json      # official fixed subset for all main experiments
-    train10_seed42.json      # supplementary
-    train100_seed42.json     # supplementary
     split_indices.json       # split manifest
 
 src/
@@ -434,7 +448,7 @@ notebooks/
   01_data_exploration.ipynb
   02_baseline_training.ipynb
   03_proposed_finetuning.ipynb
-  04_ablations_and_data_efficiency.ipynb
+  04_ablations.ipynb
   05_error_analysis.ipynb
   06_working_demonstration.ipynb
 

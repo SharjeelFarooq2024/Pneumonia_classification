@@ -1,0 +1,32 @@
+2026-11-22 17:47:48 | INFO | Experiment=ablation_a1_resnet18_frozen seed=42 device=cpu
+2026-11-22 17:47:48 | INFO | Versions: {"python": "3.14.4", "torch": "2.14.1", "torchvision": "0.29.2", "numpy": "2.4.4", "pandas": "2.3.3", "scikit-learn": "1.8.0", "matplotlib": "3.10.9", "seaborn": "0.13.2", "PyYAML": "6.0.3", "tqdm": "4.67.3", "medimeta": "0.0.6", "Pillow": "12.2.0"}
+2026-11-22 17:47:48 | INFO | Config: {"data": {"class_names": ["NORMAL", "BACTERIA", "VIRUS"], "dataset_id": "pneumonia", "image_size": 224, "num_classes": 3, "num_workers": 0, "pin_memory": true, "root": "data/raw", "splits_dir": "data/splits", "subset_file": "data/splits/train25_seed42.json", "task_name": "disease class"}, "eval": {"batch_size": 16, "bootstrap_n": 2000, "bootstrap_seed": 42}, "experiment": "ablation_a1_resnet18_frozen", "logging": {"level": "INFO", "save_predictions": true}, "model": {"dropout": 0.0, "imagenet_normalization": true, "input_channels": 3, "name": "resnet18", "pretrained": true}, "paths": {"checkpoints": "checkpoints", "figures": "results/figures", "logs": "logs", "results": "results"}, "project_name": "p06-pneumonia-limited-data", "seed": 42, "training": {"amp": "auto", "augment": false, "augment_params": {"brightness": 0.1, "contrast": 0.1, "horizontal_flip": false, "random_resized_crop": false, "rotation_deg": 10, "rrc_scale_max": 1.0, "rrc_scale_min": 0.85, "scale_max": 1.05, "scale_min": 0.95, "translate": 0.05}, "batch_size": 16, "batch_size_fallbacks": [16, 8], "class_weights_from_subset": false, "cutmix_alpha": 0.0, "epochs": 20, "focal_gamma": 2.0, "grad_clip": null, "label_smoothing": 0.0, "loss": "ce", "lr": 0.001, "mixup_alpha": 0.0, "optimizer": "adam", "stages": [{"epochs": 12, "lr": 0.001, "name": "frozen", "scheduler": "cosine", "unfreeze": ["fc"], "weight_decay": 0.0}], "weight_decay": 0.0}}
+2026-11-22 17:47:48 | INFO | Training subset: data/splits/train25_seed42.json (1103 samples, fraction 0.25, seed 42)
+2026-11-22 17:47:49 | INFO | Dataset sizes: train=1103 val=817 (test is not loaded in train.py)
+2026-11-22 17:47:49 | INFO | Train class counts: [290, 526, 287]
+2026-11-22 17:47:49 | INFO | Val class counts: [188, 431, 198]
+2026-11-22 17:47:49 | INFO | Device is CPU: using batch size 16 (no VRAM-based fallback needed).
+2026-11-22 17:47:49 | INFO | Mixed precision: False
+2026-11-22 17:47:49 | INFO | Model parameters: {'total_parameters': 11178051, 'trainable_parameters': 11178051}
+2026-11-22 17:47:49 | INFO | Training schedule: [{"name": "frozen", "epochs": 12, "lr": 0.001, "unfreeze": ["fc"], "scheduler": "cosine", "weight_decay": 0.0}]
+2026-11-22 17:47:50 | INFO | Stage 1/1 'frozen': epochs=12 lr=0.001 wd=0 trainable=1539
+2026-11-22 17:50:06 | INFO | epoch 1 | frozen | train_loss 0.8088 acc 0.6392 | val_loss 0.6439 acc 0.7466 bal_acc 0.7274 macro_f1 0.7345 auroc 0.8709 | 136.2s
+2026-11-22 17:50:06 | INFO | New best val macro-F1 0.7345 at epoch 1; checkpoint state updated.
+2026-11-22 17:52:06 | INFO | epoch 2 | frozen | train_loss 0.6412 acc 0.7371 | val_loss 0.5549 acc 0.7895 bal_acc 0.7443 macro_f1 0.7525 auroc 0.8831 | 120.4s
+2026-11-22 17:52:06 | INFO | New best val macro-F1 0.7525 at epoch 2; checkpoint state updated.
+2026-11-22 17:53:34 | INFO | epoch 3 | frozen | train_loss 0.5902 acc 0.7552 | val_loss 0.5870 acc 0.7589 bal_acc 0.6888 macro_f1 0.6781 auroc 0.8847 | 87.9s
+2026-11-22 17:55:01 | INFO | epoch 4 | frozen | train_loss 0.5791 acc 0.7507 | val_loss 0.5305 acc 0.7944 bal_acc 0.7640 macro_f1 0.7691 auroc 0.8882 | 86.6s
+2026-11-22 17:55:01 | INFO | New best val macro-F1 0.7691 at epoch 4; checkpoint state updated.
+2026-11-22 17:56:29 | INFO | epoch 5 | frozen | train_loss 0.5665 acc 0.7706 | val_loss 0.5523 acc 0.7834 bal_acc 0.7511 macro_f1 0.7643 auroc 0.8853 | 88.4s
+2026-11-22 17:57:54 | INFO | epoch 6 | frozen | train_loss 0.5583 acc 0.7788 | val_loss 0.5559 acc 0.7797 bal_acc 0.7448 macro_f1 0.7342 auroc 0.8877 | 84.9s
+2026-11-22 17:59:15 | INFO | epoch 7 | frozen | train_loss 0.5356 acc 0.7824 | val_loss 0.5293 acc 0.7956 bal_acc 0.7747 macro_f1 0.7691 auroc 0.8910 | 80.6s
+2026-11-22 17:59:15 | INFO | New best val macro-F1 0.7691 at epoch 7; checkpoint state updated.
+2026-11-22 18:00:43 | INFO | epoch 8 | frozen | train_loss 0.5423 acc 0.7761 | val_loss 0.5183 acc 0.7980 bal_acc 0.7570 macro_f1 0.7670 auroc 0.8901 | 88.6s
+2026-11-22 18:02:12 | INFO | epoch 9 | frozen | train_loss 0.5164 acc 0.7897 | val_loss 0.5212 acc 0.7980 bal_acc 0.7558 macro_f1 0.7589 auroc 0.8911 | 88.3s
+2026-11-22 18:03:41 | INFO | epoch 10 | frozen | train_loss 0.5104 acc 0.7824 | val_loss 0.5196 acc 0.7956 bal_acc 0.7635 macro_f1 0.7637 auroc 0.8907 | 89.1s
+2026-11-22 18:05:11 | INFO | epoch 11 | frozen | train_loss 0.4962 acc 0.8033 | val_loss 0.5165 acc 0.7993 bal_acc 0.7702 macro_f1 0.7723 auroc 0.8909 | 90.1s
+2026-11-22 18:05:11 | INFO | New best val macro-F1 0.7723 at epoch 11; checkpoint state updated.
+2026-11-22 18:06:39 | INFO | epoch 12 | frozen | train_loss 0.5076 acc 0.7888 | val_loss 0.5175 acc 0.7968 bal_acc 0.7713 macro_f1 0.7742 auroc 0.8912 | 88.7s
+2026-11-22 18:06:39 | INFO | New best val macro-F1 0.7742 at epoch 12; checkpoint state updated.
+2026-11-22 18:06:40 | INFO | Saved best checkpoint to C:\Users\DAR\Desktop\Pneumonia_classification\p06-pneumonia-limited-data\checkpoints\ablation_a1_resnet18_frozen_seed42.pt (best val macro-F1 0.7742)
+2026-11-22 18:07:19 | INFO | Run complete in 1130.4 s (18.8 min).

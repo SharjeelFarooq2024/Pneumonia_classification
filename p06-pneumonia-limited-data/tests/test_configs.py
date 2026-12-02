@@ -39,7 +39,7 @@ def test_proposed_config_loading():
 def test_all_ablation_configs_loadable():
     ablations_dir = ROOT / "configs" / "ablations"
     ablation_files = list(ablations_dir.glob("*.yaml"))
-    assert len(ablation_files) >= 10, "Should have at least 10 ablation configs"
+    assert len(ablation_files) >= 4, "The four trained ablation configs (and their bases) must exist"
     for f in ablation_files:
         cfg = load_config(f)
         assert "experiment" in cfg, f"Missing 'experiment' key in {f.name}"
