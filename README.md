@@ -10,6 +10,12 @@ All source code, configuration files, trained evaluation outputs, executed noteb
 ---
 
 ### Quick Start & Demonstration
+Launch the local **Pneumonia Classifier browser dashboard** (light theme, X-ray gallery, real model predictions, correctness checks, performance charts, and exports):
+```powershell
+python dashboard/server.py
+```
+Or double-click **Start Dashboard.cmd**. Your browser opens at **http://127.0.0.1:8000**. See [dashboard/README.md](dashboard/README.md) for setup and features.
+
 To launch the interactive model demonstration from this root directory:
 ```powershell
 python p06-pneumonia-limited-data/scripts/demo.py --class-name VIRUS
