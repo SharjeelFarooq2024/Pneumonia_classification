@@ -2,7 +2,7 @@
 
 **CS320 Artificial Neural Networks and Deep Learning, Term Project P06**  
 NUST SEECS, BSAI-2k24, Fall 2026  
-Group: Sharjeel Farooq, Affan Ahmad, Mohammad Asef
+Group: Muhammad Sharjeel Farooq (CMS ID: 520464), Affan Ahmad (CMS ID: 502151), Mohammad Asef (CMS ID: 534545)
 
 ## Abstract
 
@@ -261,7 +261,7 @@ Table 7. Main responsibilities of each group member.
 
 | Member | Main responsibilities |
 |---|---|
-| Sharjeel Farooq | Data pipeline and MedIMeta access, the 25% stratified subset, baseline CNN, environment logging, browser dashboard |
+| Muhammad Sharjeel Farooq | Data pipeline and MedIMeta access, the 25% stratified subset, baseline CNN, environment logging, browser dashboard |
 | Affan Ahmad | Proposed ResNet-18 and staged fine-tuning, class weighting, augmentation, ablation runs, repository maintenance |
 | Mohammad Asef | Evaluation protocol, bootstrap comparison, viral and bacterial error analysis, Grad-CAM, demonstration, report |
 
