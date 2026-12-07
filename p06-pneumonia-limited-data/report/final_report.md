@@ -6,7 +6,7 @@ Group: Sharjeel Farooq, Affan Ahmad, Mohammad Asef
 
 ## Abstract
 
-Labelled chest X-rays are expensive to produce, so we asked how far a model can get with only a quarter of the training labels. We trained two models on the same fixed 25% subset (1,103 images) of the MedIMeta pediatric pneumonia dataset, which has three classes: normal, bacterial pneumonia and viral pneumonia. The baseline is a small CNN trained from scratch. The proposed model is an ImageNet-pretrained ResNet-18 fine-tuned in three stages with class weighting, label smoothing and mild augmentation. Over three seeds, test macro-F1 rose from 0.586 ± 0.096 for the baseline to 0.835 ± 0.008 for the proposed model, and a paired bootstrap favoured the proposed model in every resample for every seed. Most of the gain is on viral pneumonia, where recall went from 30% to 80%. Four ablations on the validation set show that pretraining is responsible for most of the improvement. Staged fine-tuning, augmentation and label smoothing had no measurable effect at our scale, and class weighting mainly moved errors from the viral class to the bacterial one.
+Labelled chest X-rays are expensive to produce, so we asked how far a model can get with only a quarter of the training labels. We trained two models on the same fixed 25% subset (1,103 images) of the MedIMeta pediatric pneumonia dataset, which has three classes: normal, bacterial pneumonia and viral pneumonia. The baseline is a small CNN trained from scratch. The proposed model is an ImageNet-pretrained ResNet-18 fine-tuned in three stages with class weighting, label smoothing and mild augmentation. Over three seeds, test macro-F1 rose from 0.586 ± 0.096 for the baseline to 0.835 ± 0.008 for the proposed model, and a paired bootstrap favoured the proposed model in every resample for every seed. Most of the gain is on viral pneumonia, where recall went from 30% to 80%. Four ablations on the validation set show that pretraining is responsible for most of the improvement. Staged fine-tuning, augmentation and label smoothing had no measurable effect at our scale, and class weighting mainly moved errors from the viral class to the bacterial one. A local browser dashboard lets the saved predictions be explored image by image.
 
 ## 1. Introduction
 
@@ -169,7 +169,25 @@ Figure 4 shows Grad-CAM maps for some correct and incorrect test predictions. Fo
 
 We read this as a warning, not a finding. Grad-CAM is a rough tool, and eight images are not a study. Still, two fixes follow directly: crop images to the lung region before training, and remove padding bands and burned-in markers such as the "R" side label. We would not claim the model looks at the right anatomy without doing both.
 
-## 8. Discussion
+## 8. Working demonstration
+
+To make the results easy to inspect we built a small browser dashboard. It runs on the local machine (`python dashboard/server.py`, or double-click `Start Dashboard.cmd`) and reads the same saved predictions and metric files used in this report, so every number it shows can be traced back to Section 5. It has four views: an overview of one X-ray and its prediction, a searchable library of all 624 test images, a model-performance page and a session history.
+
+![Figure 5. Dashboard overview for test X-ray CXR-0368 (proposed model, seed 42).](figures/dashboard_overview.png)
+
+*Figure 5. Dashboard overview for test X-ray CXR-0368 (proposed model, seed 42).*
+
+Figure 5 shows the overview for test image CXR-0368, a viral pneumonia case. The proposed model gives it a viral probability of 86.9% and is correct, while the baseline calls it bacterial. This is the error pattern from Section 5.2 seen on a single child's X-ray. Below this panel the overview offers one correct and one incorrect example per class, so the failures are as easy to open as the successes.
+
+Figure 6 shows the performance page for the proposed model. The confusion matrix is the seed-42 test matrix from Figure 2, and the per-class table gives the precision, recall and F1 behind Table 4 for that seed. The dashboard works with one seed throughout (macro-F1 0.827), which is why its figures differ slightly from the three-seed means in Table 3.
+
+![Figure 6. Dashboard performance page for the proposed model (test set, seed 42).](figures/dashboard_performance.png)
+
+*Figure 6. Dashboard performance page for the proposed model (test set, seed 42).*
+
+The dashboard can also run a trained checkpoint on an uploaded X-ray, using the same preprocessing as our evaluation. It reports correctness only when the user supplies a reference label, because a confident prediction is not the same as a correct one. Like the rest of the project, its output is for demonstration and is not a clinical diagnosis.
+
+## 9. Discussion
 
 Under a 25% label budget, a pretrained ResNet-18 is clearly the better starting point than a small CNN trained from scratch. It is more accurate, much more stable across seeds, and far better at recognising viral pneumonia. The ablations change how we would describe our own method, though. When we designed it, we expected staging, augmentation and label smoothing to each contribute something. The evidence shows that pretraining does almost all of the work, that a simpler full fine-tuning schedule would have done as well, and that class weighting decides how the remaining viral and bacterial errors are split.
 
@@ -177,7 +195,7 @@ That last point is the one we would discuss with a clinician. Calling a viral pn
 
 A cleaner study would change one component at a time and repeat each ablation over several seeds. With about 20 minutes per run on our machine that was not possible in the time we had, but it would be the first thing to do before claiming that any single regulariser helps.
 
-## 9. Limitations
+## 10. Limitations
 
 1. All results come from one pediatric dataset and its official splits. Nothing here shows that the model would work at another hospital or with other X-ray equipment.
 2. The official splits are image-level. We could not check whether the same child appears in more than one split, which could make the test results optimistic.
@@ -186,11 +204,11 @@ A cleaner study would change one component at a time and repeat each ablation ov
 5. All training ran on a CPU with batch size 16, which limited how many experiments we could run.
 6. Both models are overconfident (ECE about 0.10), so their probabilities are not reliable risk estimates.
 
-## 10. Ethical considerations
+## 11. Ethical considerations
 
 We used a public, de-identified research dataset and collected no new patient data. A model like this could cause harm if used without external validation, checks across age, sex and hospital, proper calibration and a clinician making the final decision. The error analysis above also suggests that the model may rely partly on image artefacts. This project is a study of learning from limited labels and should not be used to diagnose patients.
 
-## 11. Conclusion
+## 12. Conclusion
 
 With only 1,103 labelled images, an ImageNet-pretrained ResNet-18 raised test macro-F1 from 0.586 to 0.835 compared with a scratch CNN, with a consistent advantage over three seeds and in every bootstrap resample. The improvement comes mainly from pretraining, and the biggest practical change is that viral pneumonia is no longer absorbed into the bacterial class. Our more elaborate training recipe did not beat a simpler one, which we consider a useful result in its own right. Before any practical use, the next steps would be lung cropping, multi-seed single-change ablations, calibration and testing on data from a different hospital.
 
@@ -216,7 +234,7 @@ External code: PyTorch and torchvision (ResNet-18 and its ImageNet weights), sci
 
 All code, configuration files, per-epoch logs, saved predictions and figures are in the project repository: https://github.com/SharjeelFarooq2024/Pneumonia_classification. Design decisions and deviations from the plan are logged in `logs/DECISIONS.md`.
 
-The trained checkpoints are about 180 MB in total and are kept out of git. They can be downloaded from Google Drive: https://drive.google.com/drive/folders/1xDM0Bq1OovDwM0-DR35BRcGbasEtsVca?usp=sharing. Place the `.pt` files in `checkpoints/` (for example `proposed_seed42.pt`). The demonstration (`scripts/demo.py` and notebook 06) works without them, because it reads the saved test predictions.
+The trained checkpoints are about 180 MB in total and are kept out of git. They can be downloaded from Google Drive: https://drive.google.com/drive/folders/1xDM0Bq1OovDwM0-DR35BRcGbasEtsVca?usp=sharing. Place the `.pt` files in `checkpoints/` (for example `proposed_seed42.pt`). The command-line demo (`scripts/demo.py`), notebook 06 and the dashboard's saved results work without them, because they read the saved test predictions; only live analysis of uploaded images needs a checkpoint.
 
 The main commands are:
 
@@ -226,9 +244,16 @@ python -m src.train --config configs/proposed.yaml --seed 42
 python -m src.evaluate --checkpoint checkpoints/proposed_seed42.pt --splits val test
 python scripts/run_experiments.py ablations --seeds 42
 python scripts/generate_ablation_study.py
+python dashboard/server.py        (from the repository root)
 ```
 
 Environment: Python 3.10.11, PyTorch 2.13.0 (CPU), torchvision 0.28.0, `medimeta` 0.0.6.
+
+Figure 7 shows the dashboard's X-ray library, where the test images can be searched by ID, filtered by reference class and by whether the active model was correct, and exported as CSV.
+
+![Figure 7. Dashboard X-ray library: search, class and result filters, CSV export, and each test image with its prediction confidence and outcome.](figures/dashboard_library.png)
+
+*Figure 7. Dashboard X-ray library: search, class and result filters, CSV export, and each test image with its prediction confidence and outcome.*
 
 ## Appendix B. Contribution statement
 
@@ -236,7 +261,7 @@ Table 7. Main responsibilities of each group member.
 
 | Member | Main responsibilities |
 |---|---|
-| Sharjeel Farooq | Data pipeline and MedIMeta access, the 25% stratified subset, baseline CNN, environment logging |
+| Sharjeel Farooq | Data pipeline and MedIMeta access, the 25% stratified subset, baseline CNN, environment logging, browser dashboard |
 | Affan Ahmad | Proposed ResNet-18 and staged fine-tuning, class weighting, augmentation, ablation runs, repository maintenance |
 | Mohammad Asef | Evaluation protocol, bootstrap comparison, viral and bacterial error analysis, Grad-CAM, demonstration, report |
 
